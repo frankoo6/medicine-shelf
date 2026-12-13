@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Medicine Shelf: for prescribers and office staff</title>
+<style>
+/* One letter-size page for doctors and office staff: what the app does and doesn't do, privacy, and how to hand
+   it out, with a QR code so staff can try it. Same look as the patient flyer. Controls above it are screen-only. */
+:root { --ink: #1b2220; --muted: #55605d; --line: #c9d1ce; --accent: #28457a; --soft: #e4eaf4; --bg: #f3f5f4; --paper: #fff;
+  --f: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.42 var(--f); }
+.controls { max-width: 760px; margin: 0 auto; padding: 18px 16px 0; display: grid; gap: 10px; }
+.controls .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.controls p { margin: 0; color: var(--muted); font-size: .9rem; }
+button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 650; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.page { max-width: 760px; margin: 18px auto 40px; background: var(--paper); padding: 40px 44px; display: grid; gap: 20px; border: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 12px; color: var(--accent); font-weight: 700; letter-spacing: .02em; }
+.top small { color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.rx { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 2.5px solid var(--accent); border-radius: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
+h1 { margin: 0; font-size: 2.1rem; line-height: 1.1; letter-spacing: -.015em; text-wrap: balance; }
+h2 { margin: 0 0 6px; font-size: 1.05rem; color: var(--accent); }
+.lede { margin: 0; font-size: 1.12rem; color: var(--muted); max-width: 52ch; }
+.cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; }
+ul { margin: 0; padding-left: 1.15em; display: grid; gap: 6px; }
+.privacy { background: var(--soft); border-radius: 10px; padding: 12px 16px; }
+.privacy p { margin: 0; }
+.privacy p + p { margin-top: 6px; }
+.share { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: start; }
+.qr { width: 170px; display: grid; gap: 6px; justify-items: center; }
+.qr [data-qr] { width: 170px; height: 170px; }
+.qr svg { width: 170px; height: 170px; display: block; }
+.url { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; word-break: break-all; }
+.qr .url { text-align: center; }
+ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; counter-reset: s; }
+ol li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+ol li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: .9rem; }
+.fine { margin: 0; font-size: .78rem; color: var(--muted); }
+@media (max-width: 640px) {
+  .page { padding: 26px 18px; margin-inline: 16px; }
+  h1 { font-size: 1.7rem; }
+  .cols, .share { grid-template-columns: 1fr; }
+  .qr { justify-self: center; }
+}
+@media print {
+  body { background: #fff; font-size: 10pt; }
+  .controls { display: none; }
+  .page { border: none; margin: 0; max-width: none; padding: 0; gap: 14px; }
+  @page { size: letter; margin: 12mm; }
+}
+</style>
+</head>
+<body>
+<div class="controls">
+  <div class="row"><button type="button" data-act="print">Print this sheet</button></div>
+  <p>One page for doctors, nurses and front-desk staff. The QR code and links are filled in from where this page is hosted.</p>
+  <p class="row"><a href="flyer.html">Patient flyer</a> <a href="install-guide.html">Large-type setup guide</a></p>
+</div>
+
+<main class="page">
+  <div class="top"><span class="rx">Rx</span>Medicine Shelf <small>For prescribers and office staff</small></div>
+  <div style="display:grid;gap:8px">
+    <h1>A free refill tracker to hand to your patients</h1>
+    <p class="lede">Patients enter what they have on hand. The app counts down each medicine and shows the day to call the pharmacy, so fewer people run out between visits.</p>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>What it does</h2>
+      <ul>
+        <li>Gives each medicine an <b>order date</b>: the estimated run-out date, minus the pharmacy's time and a safety margin, and not before the estimated insurance refill date.</li>
+        <li>Shows <b>“Contact prescriber”</b> a week before the order date when a medicine needs a new prescription each fill or has no refills left, to give your office notice.</li>
+        <li>Handles medicines taken <b>daily</b>, <b>every few days or weeks</b> (such as once a week), and <b>as needed</b>.</li>
+        <li>Prints a <b>medication list for appointments</b>: each medicine, strength, how it's taken, prescriber, pharmacy and Rx number, allergies, and space for changes made at the visit.</li>
+        <li>Covers a whole household, works offline, and runs on iPhone and Android.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>What it doesn't do</h2>
+      <ul>
+        <li>Give medical or dosing advice. It tracks supply only.</li>
+        <li>Connect to your records system, the pharmacy, or e-prescribing. It sends no refill requests: patients still call.</li>
+        <li>Know about missed or extra doses. Its dates are estimates, and it asks patients to recount every 90 days.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="privacy">
+    <p><b>No patient information reaches your office or anyone else.</b> There is no account and no server: the list stays on the patient's phone. Only what the patient chooses to export (a backup file, a calendar entry, a printout) leaves the app.</p>
+    <p>So your office isn't storing health information through it. It's worth confirming that with whoever handles your privacy policies.</p>
+  </div>
+
+  <section class="share">
+    <div class="qr"><div data-qr role="img" aria-label="QR code linking to the app"></div><div class="url" data-qr-text>https://frankoo6.github.io/medicine-shelf/</div></div>
+    <div>
+      <h2>How to share it</h2>
+      <ol>
+        <li><span><b>Try it first.</b> Scan the code with a phone and tap “See an example first” to see a sample household.</span></li>
+        <li><span><b>Print the patient pages.</b> The one-page flyer and the large-type setup guide are at the same address, followed by <span class="url">flyer.html</span> and <span class="url">install-guide.html</span>.</span></li>
+        <li><span><b>Write your office's name</b> on their “Shared by” line.</span></li>
+        <li><span><b>Hand them out</b> with new prescriptions or at check-out. Patients who want help can follow the setup guide with a family member.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <p class="fine">Medicine Shelf is free for patients and offices, made by Frank DeCoste. Neither this sheet nor the app gives medical advice; patients should follow their prescription label, pharmacist and prescriber. Your office may want its own review of this wording before handing it out.</p>
+</main>
+
+<script src="qrcode.js"></script>
+<script src="flyer.js"></script>
+</body>
+</html>

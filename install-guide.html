@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>How to set up Medicine Shelf on your phone</title>
 <style>
 @page{size:letter;margin:0.6in}
@@ -10,26 +11,30 @@ ol{padding-left:1.6em}li{margin:.45em 0;padding-left:.2em}
 b.btn{border:2px solid #000;border-radius:8px;padding:0 .3em;white-space:nowrap}
 .box{border:3px solid #28457a;border-radius:10px;padding:.4em .8em;margin:.8em 0}
 .link{font-size:20pt;font-weight:bold;word-break:break-all}
+.linkbox{display:flex;gap:.6em;align-items:center}.linkbox>div:last-child{flex:1;min-width:0}
+.qr{width:1.9in;height:1.9in;flex:none}.qr svg{width:100%;height:100%;display:block}
+ul ul,ol ul{margin:.2em 0}
 section{page-break-inside:avoid}.newpage{page-break-before:always}
 p{margin:.5em 0}
 </style></head><body>
 <h1>How to set up Medicine Shelf</h1>
 <p>Medicine Shelf helps you keep track of how much medicine you have at home, and when to reorder.</p>
 <p>It is free. You do not need an account.</p>
-<div class="box"><p>The app link:</p><p class="link">https://frankoo6.github.io/medicine-shelf/</p></div>
+<div class="box linkbox"><div class="qr" data-qr role="img" aria-label="QR code linking to the app"></div>
+<div><p>Scan this square with your phone camera, or type the app link:</p><p class="link" data-qr-text>https://frankoo6.github.io/medicine-shelf/</p></div></div>
 <p>Take your time. Do one step, then the next. A friend or family member can help.</p>
 
 <section><h2>Part 1: Open the app</h2>
-<p><b>If you have the flyer:</b></p>
+<p><b>If you have the flyer, or this guide on paper:</b></p>
 <ol>
 <li>Open the camera on your phone.</li>
-<li>Point it at the square code on the flyer.</li>
+<li>Point it at the square code on the flyer, or on page 1 of this guide.</li>
 <li>Tap the link that pops up.</li>
 </ol>
-<p><b>If you do not have the flyer:</b></p>
+<p><b>If the code does not work:</b></p>
 <ol>
 <li>Open the web browser. On iPhone, use <b>Safari</b>. On Android, use <b>Chrome</b>.</li>
-<li>Type the link from the box above into the address bar at the top.</li>
+<li>Type the link from the box on page 1 into the address bar at the top.</li>
 <li>Tap <b>Go</b> or the Enter key.</li>
 </ol>
 <p>You will see the words <b>“Stay ahead of medicine refills”</b>.</p>
@@ -66,7 +71,7 @@ p{margin:.5em 0}
 </ol>
 <p>Want to look around first? Tap <b class="btn">See an example first</b>. When you are ready, tap <b class="btn">Clear the example and start my own</b>.</p>
 <p>Words too small? Tap <b>Make the text larger</b>.</p>
-<p>To add another person later, tap <b class="btn">Add a person</b>, type the name, and tap <b class="btn">Save</b>.</p>
+<p>To add another person later, tap <b class="btn">+ Add person</b>, type the name, and tap <b class="btn">Save</b>.</p>
 </section>
 
 <section><h2>Part 4: Add the first medicine</h2>
@@ -76,8 +81,13 @@ p{margin:.5em 0}
 <li>Under <b>For</b>, pick the person.</li>
 <li>Under <b>Medicine name</b>, type the name as it is on the label.</li>
 <li>Under <b>Counted as</b>, pick tablets, capsules, mL, patches, inhalers or doses.</li>
-<li>Under <b>How many a day</b>, type the number from the label or from your pharmacist. If it is taken every few days or once a week, choose <b>Every few days or weeks</b> under <b>How often</b> instead.</li>
-<li>Count the medicine you have.</li>
+<li>Under <b>How often</b>, pick one:
+<ul>
+<li><b>Every day</b>. Then under <b>How many a day</b>, type the number from the label or from your pharmacist.</li>
+<li><b>Every few days or weeks</b>, for example once a week. Then fill in <b>How many each time</b>, <b>Taken every</b> (a number, then days or weeks), and <b>Next dose is on</b>.</li>
+</ul>
+Only taken when needed? Tick <b>Taken only as needed</b> instead. Then type a number under <b>Reorder when you’re down to</b>.</li>
+<li>Count the medicine you have. If a dose is due today, count after it is taken.</li>
 <li>Under <b>How many you have right now</b>, type that number.</li>
 <li>Check <b>Date counted</b>. It should be today.</li>
 <li>Tap <b class="btn">Save</b>.</li>
@@ -108,4 +118,6 @@ p{margin:.5em 0}
 <p>Ask a family member, a friend, or the office that gave you this guide.</p>
 <p>Shared by: ______________________________</p>
 </section>
+<script src="qrcode.js"></script>
+<script src="flyer.js"></script>
 </body></html>

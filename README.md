@@ -13,7 +13,8 @@ A free, private web app that families install on their phones to track how much 
 | `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` | Let phones install it to the home screen with its own icon |
 | `sw.js` | Lets the app open with no internet |
 | `flyer.html` + `flyer.js` + `qrcode.js` | Printable one-page flyer with a QR code that points to wherever you host the app |
-| `install-guide.html` | Printable family setup guide in large type: open the app, add it to the home screen, add the first person and medicine, save a backup |
+| `install-guide.html` | Printable family setup guide in large type, with a QR code: open the app, add it to the home screen, add the first person and medicine, save a backup |
+| `office-sheet.html` | One printable page for prescribers and office staff: what the app does and doesn't do, privacy, and how to hand out the flyer and guide, with a QR code |
 
 ## Hosting it
 
@@ -32,6 +33,10 @@ Open `flyer.html` from your hosted link (for example `https://yourname.github.io
 ## The setup guide
 
 Open `install-guide.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/install-guide.html`). It is a large-type walkthrough a family can follow on letter paper: open the app, put it on the home screen, add the first person and medicine, and save a backup. Print it and hand it out with the flyer. The "Shared by" line is blank so any office can write in its name. The app link printed on the guide is the published page, `https://frankoo6.github.io/medicine-shelf/`. The app's first screen and the Tools section each have a small link to this page, and so does the flyer page (on screen only, above the print button).
+
+## The office sheet
+
+Open `office-sheet.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/office-sheet.html`) and print it on letter paper. It is for doctors, nurses and front-desk staff: what the app does and doesn't do, that no patient data reaches the office, and how to hand out the flyer and setup guide. Its QR code and the setup guide's QR code point to the same address as the flyer (the folder the page is hosted in, or the published app when opened from a file). The flyer page and the app's Tools section link to it.
 
 ## Updating the app later
 

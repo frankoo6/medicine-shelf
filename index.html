@@ -125,6 +125,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .field { display: grid; gap: 5px; min-width: 0; }
 .field > span { font-size: .92rem; font-weight: 600; }
 .field small { color: var(--muted); font-size: .82rem; }
+.field label > span { font-size: .92rem; font-weight: 600; }
+.pair { display: flex; gap: 8px; }
+.pair > input { flex: 1 1 0; }
+.pair > select { flex: 1 1 0; }
 input, select { font: inherit; font-size: 1rem; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
 input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; flex: none; }
 .check { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: .95rem; }
@@ -316,10 +320,16 @@ details[open] > summary { margin-bottom: 12px; }
         <label class="field" for="f_strength"><span>Strength</span><input id="f_strength" autocomplete="off" placeholder="e.g. 500 mg"></label>
         <label class="field" for="f_unit"><span>Counted as</span>
           <select id="f_unit"><option>tablets</option><option>capsules</option><option>mL</option><option>patches</option><option>inhalers</option><option>doses</option></select></label>
-        <label class="field" for="f_perDay"><span>How many a day</span><input id="f_perDay" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 2"></label>
+        <label class="field" for="f_freq" id="freqWrap"><span>How often</span>
+          <select id="f_freq"><option value="daily">Every day</option><option value="interval">Every few days or weeks</option></select></label>
+        <label class="field" for="f_perDay" id="perDayWrap"><span>How many a day</span><input id="f_perDay" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 2"></label>
+        <label class="field" for="f_perDose" id="perDoseWrap" hidden><span>How many each time</span><input id="f_perDose" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 1"></label>
+        <div class="field" id="everyWrap" hidden><label for="f_every"><span>Taken every</span></label>
+          <div class="pair"><input id="f_every" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 3"><select id="f_everyUnit" aria-label="Days or weeks"><option value="1">days</option><option value="7">weeks</option></select></div></div>
+        <label class="field" for="f_doseOn" id="doseOnWrap" hidden><span>Next dose is on</span><input id="f_doseOn" type="date"><small>The app counts forward from this day. A past dose date works too.</small></label>
         <label class="check" for="f_prn" style="align-self:end"><input id="f_prn" type="checkbox"> Taken only as needed</label>
         <label class="field" for="f_min" id="minWrap" hidden><span>Reorder when you’re down to</span><input id="f_min" type="number" min="0" inputmode="numeric" placeholder="e.g. 10"></label>
-        <label class="field" for="f_onHand" id="onHandWrap"><span>How many you have right now</span><input id="f_onHand" type="number" min="0" step="any" inputmode="decimal" required></label>
+        <label class="field" for="f_onHand" id="onHandWrap"><span>How many you have right now</span><input id="f_onHand" type="number" min="0" step="any" inputmode="decimal" required><small id="onHandDoseNote" hidden>If a dose is due today, count after it's taken.</small></label>
         <label class="field" for="f_countedOn" id="countedOnWrap"><span>Date counted</span><input id="f_countedOn" type="date" required></label>
         <p class="note" id="countNote" hidden style="align-self:end">The count isn't changed here. To change it, use Count and update or Picked up a refill on the card.</p>
         <label class="field" for="f_instructions"><span>How it's taken <small>(for the medication list)</small></span><input id="f_instructions" autocomplete="off" placeholder="e.g. 1 tablet twice a day with food"></label>
@@ -386,6 +396,7 @@ details[open] > summary { margin-bottom: 12px; }
         <summary>How the dates are worked out</summary>
         <div class="note" style="display:grid;gap:8px">
           <p>The count goes down by the daily amount from the day you last counted, so you only need to update it when you pick up a refill or recount.</p>
+          <p>For a medicine taken <b>every few days or weeks</b> (every other day, once a week, every 2 weeks), the count goes down only on dose days. <b>Runs out</b> is the day before the first dose you won't have enough for. If a dose is due on the day you count, count after it's taken.</p>
           <p><b>Order on</b> is the day you'd run out, minus the days your pharmacy needs and a few extra days to be safe. It is never earlier than the day insurance is likely to allow the refill. That day is an estimate based on when you last picked it up, unless you enter the date the pharmacy gave you.</p>
           <p>Medicines that need a new prescription each fill (or have no refills left) show <b>Contact prescriber</b> a week before the order date, so the office has time to send it.</p>
           <p><b>I requested a refill</b> and <b>It’s ready for pickup</b> record where a refill stands, so you can see whether you already called it in. The count only goes up when you tap <b>Picked up a refill</b>, and the card stays urgent if the supply is about to run out.</p>

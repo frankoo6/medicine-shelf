@@ -361,5 +361,100 @@ test('flyer QR uses the hosted folder, never a placeholder or a file link', () =
   assert.equal(flyer.flyerQrUrl('not a page'), published);
 });
 
+// ---- Every few days or weeks ----
+// A weekly tablet taken on Mondays (Dec 14 2026 is a Monday).
+const weekly = (o = {}) => ({ perDay: 1 / 7, everyDays: 7, perDose: 1, doseOn: '2026-12-14', onHand: 4, countedOn: '2026-12-18', ...o });
+
+test('weekly: run-out is the day before the first Monday with no tablet', () => {
+  const m = weekly();
+  assert.equal(SM.isInterval(m), true);
+  // Counted Friday Dec 18 with 4: covers Dec 21, Dec 28, Jan 4, Jan 11. Jan 18 is short.
+  assert.equal(SM.plan(m).runOut, '2027-01-17');
+  assert.equal(SM.plan(m).orderBy, '2027-01-07');      // minus 3 pharmacy + 7 buffer
+  // A daily average (4 / (1/7) = 28 days) would have said Jan 15.
+  assert.equal(SM.plan({ ...m, everyDays: undefined, perDose: undefined, doseOn: undefined }).runOut, '2027-01-15');
+});
+
+test('weekly: the count only drops on dose days', () => {
+  const m = weekly();
+  assert.equal(SM.estimateOn(m, '2026-12-18'), 4);
+  assert.equal(SM.estimateOn(m, '2026-12-20'), 4);
+  assert.equal(SM.estimateOn(m, '2026-12-21'), 3);
+  assert.equal(SM.estimateOn(m, '2027-01-11'), 0);
+  assert.equal(SM.estimateOn(m, '2027-03-01'), 0);     // never below zero
+  assert.equal(SM.estimateOn(m, '2026-12-01'), 4);     // a date before the count uses nothing
+  const l = SM.live(m, '2026-12-21');
+  assert.equal(l.est, 3);
+  assert.equal(l.daysLeft, 27);                        // Dec 21 to Jan 17
+});
+
+test('a count made on a dose day already includes that dose', () => {
+  const m = weekly({ countedOn: '2026-12-14' });
+  assert.equal(SM.estimateOn(m, '2026-12-14'), 4);
+  assert.equal(SM.estimateOn(m, '2026-12-21'), 3);
+  assert.equal(SM.plan(m).runOut, '2027-01-17');       // Dec 21, 28, Jan 4, Jan 11 covered; Jan 18 short
+});
+
+test('every 3 days: dose days, run-out and doses between two days', () => {
+  const m = { perDay: 1 / 3, everyDays: 3, perDose: 1, doseOn: '2026-12-01', onHand: 3, countedOn: '2026-12-02', unit: 'patches' };
+  assert.equal(SM.nextDoseAfter(m, '2026-12-02'), '2026-12-04');
+  assert.equal(SM.nextDoseAfter(m, '2026-12-04'), '2026-12-07');
+  assert.equal(SM.nextDoseFrom(m, '2026-12-04'), '2026-12-04');
+  assert.equal(SM.dosesBetween(m, '2026-12-02', '2026-12-10'), 3);  // Dec 4, 7, 10
+  assert.equal(SM.dosesBetween(m, '2026-11-30', '2026-12-01'), 1);  // the dose day itself counts at its end
+  assert.equal(SM.dosesBetween(m, '2026-12-10', '2026-12-02'), 0);
+  assert.equal(SM.plan(m).runOut, '2026-12-12');                    // Dec 4, 7, 10 covered; Dec 13 short
+});
+
+test('a dose date in the future works the same as a past one on the same rhythm', () => {
+  const m = { perDay: 1 / 14, everyDays: 14, perDose: 1, doseOn: '2027-01-05', onHand: 2, countedOn: '2026-12-13' };
+  assert.equal(SM.nextDoseAfter(m, '2026-12-13'), '2026-12-22');
+  assert.equal(SM.nextDoseFrom(m, '2026-12-22'), '2026-12-22');
+  assert.equal(SM.plan(m).runOut, '2027-01-18');                    // Dec 22 and Jan 5 covered; Jan 19 short
+  assert.equal(SM.sameSchedule(m, { ...m, doseOn: '2026-12-22' }), true);
+  assert.equal(SM.sameSchedule(m, { ...m, doseOn: '2026-12-23' }), false);
+  assert.equal(SM.sameSchedule(m, { ...m, perDose: 2 }), false);
+  assert.equal(SM.sameSchedule(m, { perDay: 1 / 14, onHand: 2, countedOn: '2026-12-13' }), false);
+});
+
+test('less than one dose left runs out before the next dose', () => {
+  const m = weekly({ onHand: 0.5 });
+  assert.equal(SM.plan(m).runOut, '2026-12-20');
+  assert.equal(SM.live(m, '2026-12-18').daysLeft, 2);
+  assert.equal(SM.live(m, '2026-12-18').status, 'now');
+});
+
+test('fractional doses are not lost to rounding', () => {
+  const m = { perDay: 0.05, everyDays: 2, perDose: 0.1, doseOn: '2026-12-01', onHand: 0.3, countedOn: '2026-12-01' };
+  assert.equal(SM.plan(m).runOut, '2026-12-08');                    // Dec 3, 5, 7 covered; Dec 9 short
+});
+
+test('every-few-days refills: suggested pickup, days supply and insurance date', () => {
+  assert.equal(SM.suggestedPickup(weekly()), 4);                    // 30-day fill
+  assert.equal(SM.suggestedPickup(weekly({ fillDays: 90 })), 13);
+  assert.equal(SM.suggestedPickup({ ...weekly(), everyDays: 14, perDay: 1 / 14 }), 2);
+  assert.equal(SM.suggestedPickup({ ...weekly(), everyDays: 90, perDay: 1 / 90 }), 1);   // at least one dose
+  const after = SM.applyPickup(weekly(), 4, '2026-12-18');
+  assert.equal(after.onHand, 8);
+  assert.equal(after.lastFillDaysSupply, 28);
+  assert.equal(SM.plan({ ...weekly(), ...after }).eligible, '2027-01-08');   // 28 x 75% = 21 days after Dec 18
+});
+
+test('saved lists: an every-few-days schedule sets the average a day; a broken one is dropped', () => {
+  const ok = SM.normalizeMed({ perDay: 5, everyDays: 7, perDose: 2, doseOn: '2026-12-14' });
+  assert.equal(ok.perDay, 2 / 7);
+  const bad = SM.normalizeMed({ perDay: 1, everyDays: 1, perDose: 1, doseOn: '2026-12-14' });
+  assert.equal('everyDays' in bad, false);
+  assert.equal(bad.perDay, 1);
+  const noDate = SM.normalizeMed({ perDay: 1 / 7, everyDays: 7, perDose: 1, doseOn: '2026-02-30' });
+  assert.equal('doseOn' in noDate, false);
+  const prn = SM.normalizeMed({ prn: true, perDay: 0, everyDays: 7, perDose: 1, doseOn: '2026-12-14' });
+  assert.equal('everyDays' in prn, false);
+  assert.equal(SM.isInterval({ ...weekly(), prn: true }), false);
+  const cleaned = SM.cleanBackupData({ people: [{ id: 'p', name: 'A' }], meds: [{ id: 'm', personId: 'p', name: 'X', ...weekly() }] });
+  assert.equal(cleaned.meds.length, 1);
+  assert.equal(SM.medProblem(cleaned.meds[0]), null);
+});
+
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length) { console.log('\n' + failures.join('\n\n')); process.exit(1); }

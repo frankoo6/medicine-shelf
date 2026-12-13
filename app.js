@@ -130,6 +130,12 @@
   // Singular form for exactly 1 of a unit ("1 tablet/day"). Listed by hand: "patches" is not "patche".
   const SINGULAR = { tablets: 'tablet', capsules: 'capsule', patches: 'patch', inhalers: 'inhaler', doses: 'dose' };
   const unitFor = (n, unit) => (n === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit);
+  // "every other day", "once a week", "every 2 weeks", "every 3 days".
+  const everyText = (n) => (n === 2 ? 'every other day' : n === 7 ? 'once a week' : n % 7 === 0 ? `every ${n / 7} weeks` : `every ${n} days`);
+  // How a scheduled medicine is taken: "2 tablets a day" or "1 patch every 3 days".
+  const scheduleText = (m) => (SM.isInterval(m)
+    ? `${fmt(m.perDose)} ${unitFor(m.perDose, m.unit)} ${everyText(m.everyDays)}`
+    : `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)} a day`);
   let toastTimer;
   // Use after save(): shows the success message only if the save worked.
   function done(msg, undo, extra) {
@@ -313,7 +319,8 @@
     if (rc && rc.due) warns.push(el('div', { class: 'warn-line' }, `Last counted by hand ${nice(rc.since)} (${SM.agoText(rc.since, t)}). Missed or extra doses add up, so a quick recount keeps the dates right.`));
 
     const meta = el('div', { class: 'meta' },
-      isScheduled(m) ? el('span', {}, `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)}/day`) : null,
+      SM.isInterval(m) ? el('span', {}, `${scheduleText(m)}, next ${nice(SM.nextDoseFrom(m, t))}`)
+        : isScheduled(m) ? el('span', {}, `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)}/day`) : null,
       p.eligible ? el('span', {}, p.eligibleConfirmed ? `Pharmacy says refill from ${nice(p.eligible)}` : `Estimated refill eligibility ${nice(p.eligible)}`) : null,
       m.refillsLeft != null ? el('span', {}, `${m.refillsLeft} refill${m.refillsLeft === 1 ? '' : 's'} left`) : null,
       m.pharmacy ? el('span', {}, m.pharmacy) : null,
@@ -417,6 +424,8 @@
       preview.textContent = `${isScheduled(m) ? '≈ ' : ''}${fmt(est)} left + ${fmt(q)} picked up = ${fmt(est + q)}`;
     };
     qty.addEventListener('input', updatePreview); date.addEventListener('input', updatePreview); updatePreview();
+    // For every-few-days medicines the app can't tell whether a dose due today is already in the count.
+    const doseNote = kind === 'recount' && SM.isInterval(m) ? el('p', { class: 'note', style: 'flex-basis:100%' }, "If a dose is due today, count after it's taken.") : null;
     const go = el('button', { class: 'primary', type: 'button' }, kind === 'refill' ? 'Add to count' : 'Save count');
     go.addEventListener('click', () => {
       const q = Number(qty.value), d = date.value;
@@ -441,7 +450,7 @@
       el('label', { for: qid }, kind === 'refill' ? 'How many you picked up' : `How many ${m.unit} you have`, qty),
       el('label', { for: did }, kind === 'refill' ? 'Picked up on' : 'Counted on', date),
       exp ? el('label', { for: eid }, 'Expiry on the new package (blank if not shown)', exp) : null,
-      go, el('button', { type: 'button', onclick: () => { openAction = null; focusAfter = `${m.id}:${kind}`; render(); } }, 'Cancel'), preview);
+      doseNote, go, el('button', { type: 'button', onclick: () => { openAction = null; focusAfter = `${m.id}:${kind}`; render(); } }, 'Cancel'), preview);
   }
 
   function renderTools() {
@@ -501,7 +510,14 @@
     const known = (id) => state.people.some((p) => p.id === id);
     F('person').value = m && known(m.personId) ? m.personId : filter !== 'all' && known(filter) ? filter : state.people[0].id;
     F('name').value = m?.name || ''; F('strength').value = m?.strength || ''; F('unit').value = m?.unit || 'tablets';
-    F('perDay').value = m?.perDay ?? ''; F('prn').checked = !!m?.prn; F('min').value = m?.minCount ?? ''; $('minWrap').hidden = !F('prn').checked; F('min').required = F('prn').checked;
+    const iv = !!m && SM.isInterval(m);
+    F('freq').value = iv ? 'interval' : 'daily';
+    F('perDay').value = iv ? '' : m?.perDay ?? ''; F('prn').checked = !!m?.prn; F('min').value = m?.minCount ?? '';
+    // An every-few-days schedule shows in weeks when it is a whole number of weeks.
+    const weeks = iv && m.everyDays % 7 === 0;
+    F('perDose').value = iv ? m.perDose : ''; F('every').value = iv ? (weeks ? m.everyDays / 7 : m.everyDays) : ''; F('everyUnit').value = weeks ? '7' : '1';
+    F('doseOn').value = iv ? SM.nextDoseFrom(m, today()) : '';
+    syncSchedule();
     // Editing never touches the count: only Recount and Picked up a refill change it.
     F('onHand').value = ''; F('countedOn').value = today();
     for (const id of ['onHandWrap', 'countedOnWrap']) $(id).hidden = !!m;
@@ -520,7 +536,15 @@
     $('medDelete').hidden = !m;
     $('personForm').hidden = true; $('medForm').hidden = false; scrollTo($('medForm')); F('name').focus({ preventScroll: true });
   }
-  F('prn').addEventListener('change', () => { $('minWrap').hidden = !F('prn').checked; F('min').required = F('prn').checked; });
+  // Shows the fields for the chosen schedule: every day, every few days or weeks, or as needed.
+  function syncSchedule() {
+    const prn = F('prn').checked, interval = !prn && F('freq').value === 'interval';
+    $('freqWrap').hidden = prn; $('perDayWrap').hidden = prn || interval;
+    for (const id of ['perDoseWrap', 'everyWrap', 'doseOnWrap', 'onHandDoseNote']) $(id).hidden = !interval;
+    $('minWrap').hidden = !prn; F('min').required = prn;
+  }
+  F('prn').addEventListener('change', syncSchedule);
+  F('freq').addEventListener('change', syncSchedule);
   $('medCancel').addEventListener('click', () => { $('medForm').hidden = true; });
   $('addMedTop').addEventListener('click', () => openMedForm());
   $('medDelete').addEventListener('click', () => {
@@ -529,12 +553,27 @@
   });
   $('medForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const prn = F('prn').checked, perDay = numOrNull(F('perDay').value);
-    if (!prn && !(perDay > 0)) { toast('Enter how many a day, or tick "Taken only as needed".'); F('perDay').focus(); return; }
+    const prn = F('prn').checked, interval = !prn && F('freq').value === 'interval';
+    let perDay = numOrNull(F('perDay').value);
     // The browser's min="0" doesn't stop a typed minus sign, so check numbers and dates here too.
     const bad = (field, msg) => { toast(msg); F(field).focus(); return true; };
     const neg = (field) => { const v = numOrNull(F(field).value); return v != null && !(v >= 0); };
-    if (neg('perDay')) return void bad('perDay', "How many a day can't be negative.");
+    // Every few days or weeks: the amount each time, how often, and one dose date to count from.
+    let sched = { everyDays: null, perDose: null, doseOn: null };
+    if (interval) {
+      const perDose = numOrNull(F('perDose').value), n = numOrNull(F('every').value);
+      if (!(perDose > 0)) return void bad('perDose', 'Enter how many are taken each time. It has to be more than zero.');
+      if (!(Number.isInteger(n) && n >= 1)) return void bad('every', 'Enter how often it is taken, as a whole number of days or weeks.');
+      const everyDays = n * Number(F('everyUnit').value);
+      if (everyDays < SM.EVERY_MIN) return void bad('every', 'For a medicine taken every day, choose "Every day" under How often.');
+      if (everyDays > SM.EVERY_MAX) return void bad('every', `The longest gap the app can track is ${SM.EVERY_MAX} days (52 weeks).`);
+      if (!SM.isDateStr(F('doseOn').value)) return void bad('doseOn', 'Enter the date of the next dose. A past dose date works too.');
+      perDay = perDose / everyDays; // the average a day (see shelf-math.js)
+      sched = { everyDays, perDose, doseOn: F('doseOn').value };
+    } else if (!prn) {
+      if (!(perDay > 0)) { toast('Enter how many a day, or tick "Taken only as needed".'); F('perDay').focus(); return; }
+      if (neg('perDay')) return void bad('perDay', "How many a day can't be negative.");
+    }
     if (!editingMed && neg('onHand')) return void bad('onHand', "How many you have can't be negative.");
     if (prn && neg('min')) return void bad('min', "The reorder number can't be negative.");
     // Without a reorder number an as-needed medicine could never show 'Order now'.
@@ -554,14 +593,14 @@
     if (!prev) {
       if (F('countedOn').value > today()) { toast("The date counted can't be in the future."); return; }
       count = { onHand: Number(F('onHand').value), countedOn: F('countedOn').value, verifiedOn: F('countedOn').value };
-    } else if (!SM.medProblem(prev) && ((perDay || 0) !== prev.perDay || prn !== !!prev.prn)) {
+    } else if (!SM.medProblem(prev) && !SM.sameSchedule(prev, { prn, perDay: perDay || 0, ...sched })) {
       // The schedule changed: carry the count forward to today at the OLD rate, so past use isn't re-figured at the new one.
       // Not a physical count, so verifiedOn (used for the "recount" reminder) stays as it was.
       count = { onHand: SM.estimateOn(prev, today()), countedOn: today(), verifiedOn: prev.verifiedOn ?? prev.countedOn };
     } else count = {};
     const m = Object.assign(prev || { id: uid() }, count, {
       personId: F('person').value, name: F('name').value.trim(), strength: F('strength').value.trim(), unit: F('unit').value,
-      perDay: perDay || 0, prn, minCount: prn ? numOrNull(F('min').value) : null,
+      perDay: perDay || 0, prn, minCount: prn ? numOrNull(F('min').value) : null, ...sched,
       instructions: F('instructions').value.trim(),
       lastFillDate: F('lastFill').value || null, confirmedRefill: F('confirmed').value || null,
       // The amount and days' supply from the last recorded pickup only apply to that pickup's date.
@@ -693,6 +732,7 @@
       { id: 'ex-m1', personId: 'ex-p1', name: 'Metformin', strength: '500 mg', unit: 'tablets', perDay: 2, prn: false, onHand: 160, countedOn: d(0), lastFillDate: d(-10), fillDays: 90, refillsLeft: 3, pharmacy: 'Main Street Pharmacy', rxNumber: '1000001', prescriber: 'Dr. Example', instructions: '1 tablet twice a day with food', ...ex },
       { id: 'ex-m2', personId: 'ex-p1', name: 'Lisinopril', strength: '10 mg', unit: 'tablets', perDay: 1, prn: false, onHand: 12, countedOn: d(0), lastFillDate: d(-78), fillDays: 90, refillsLeft: 0, pharmacy: 'Main Street Pharmacy', rxNumber: '1000002', prescriber: 'Dr. Example', instructions: '1 tablet every morning', refill: { stage: 'requested', requestedOn: d(-2) }, ...ex },
       { id: 'ex-m3', personId: 'ex-p2', name: 'Methylphenidate ER', strength: '36 mg', unit: 'tablets', perDay: 1, prn: false, onHand: 9, countedOn: d(0), lastFillDate: d(-21), fillDays: 30, controlled: true, eligiblePct: 80, pharmacy: 'Main Street Pharmacy', prescriber: 'Dr. Example', instructions: '1 tablet every morning', ...ex },
+      { id: 'ex-m5', personId: 'ex-p1', name: 'Alendronate', strength: '70 mg', unit: 'tablets', perDay: 1 / 7, everyDays: 7, perDose: 1, doseOn: d(3), prn: false, onHand: 4, countedOn: d(0), lastFillDate: d(-25), fillDays: 30, refillsLeft: 2, pharmacy: 'Main Street Pharmacy', rxNumber: '1000003', prescriber: 'Dr. Example', instructions: '1 tablet once a week, first thing in the morning', ...ex },
       { id: 'ex-m4', personId: 'ex-p2', name: 'Albuterol inhaler', strength: '90 mcg', unit: 'inhalers', perDay: 0, prn: true, minCount: 1, onHand: 1, countedOn: d(-5), expiresOn: d(21), instructions: 'As needed for wheezing', ...ex });
     filter = 'all'; view = 'home'; save(); render(); window.scrollTo(0, 0);
   }
@@ -721,7 +761,7 @@
   // The printable medication list for one person, as a list of nodes.
   function sheetContent(p) {
     const meds = state.meds.filter((m) => m.personId === p.id).sort((a, b) => a.name.localeCompare(b.name));
-    const how = (m) => m.instructions || (m.prn ? 'As needed' : `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)} a day`);
+    const how = (m) => m.instructions || (m.prn ? 'As needed' : scheduleText(m));
     return [
       el('div', {}, el('span', { class: 'eyebrow' }, 'Medication list'), el('h1', {}, p.name), el('p', { class: 'note' }, `Updated ${nice(today())}`)),
       el('p', {}, el('b', {}, 'Allergies: '), p.allergies || '____________________________________'),

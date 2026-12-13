@@ -9,7 +9,7 @@ A free, private web app that families install on their phones to track how much 
 | `index.html` | The app's page and styles |
 | `app.js` | Everything the app does (kept out of the page so the security policy can block any other script) |
 | `shelf-math.js` | The date and supply math, kept separate so it can be tested |
-| `tests/run.mjs` | Tests for the math, refills, decimals, the shared data checks, damaged-data handling, the undo window, expiry, recount reminders and the "Needs doing today" list: `TZ=America/New_York node tests/run.mjs` (no installs needed) |
+| `tests/run.mjs` | Tests for the math, refills, decimals, every-few-days and weekly schedules, the shared data checks, damaged-data handling, the undo window, expiry, recount reminders and the "Needs doing today" list: `TZ=America/New_York node tests/run.mjs` (no installs needed) |
 | `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` | Let phones install it to the home screen with its own icon |
 | `sw.js` | Lets the app open with no internet |
 | `flyer.html` + `flyer.js` + `qrcode.js` | Printable one-page flyer with a QR code that points to wherever you host the app |
@@ -57,7 +57,7 @@ Families' data is not affected by updates. It lives in their browser under the k
 - **Printing from the home-screen app** works on most phones but varies by model. If the Print button does nothing, open the same link in the regular browser and print from there.
 - **Dates are estimates.** Days left and the run-out date assume every dose is taken as scheduled, so missed or extra doses make them drift. Each card says when it was last counted by hand, and after 90 days (changeable per medicine under Timing, 7 to 365) the card and the "Needs doing today" list ask for a recount. Insurance refill rules vary; the default assumes a refill is allowed after 75% of the last fill is used. Users can change this per medicine, or enter the next refill date their pharmacy gave them, which replaces the estimate until the next pickup.
 - **Expiry dates are optional and typed in by hand.** The app warns 30 days ahead and adds a calendar reminder two weeks ahead, but only if the date was entered. It tracks one date per medicine, not one per package.
-- **Daily schedules only.** "How many a day" can be a fraction (0.5 for every other day), but weekly or alternating doses aren't modeled yet; enter the average a day.
+- **Schedules: every day, every few days or weeks, or as needed.** "How often" handles a medicine taken every day (a fraction such as 0.5 works) or the same amount every so many days (every other day, every 3 days, once a week, every 2 weeks, up to every 52 weeks). The count goes down only on dose days, counting from one dose date the family enters. If a dose is due on the day they count, they should count after it's taken. Different amounts on different days (for example 2 tablets Monday and Friday, 1 the other days) aren't modeled; enter the average a day. Every-few-days medicines also store the average a day (`perDay`), so the data format version is unchanged and an older copy of the app still shows a close estimate.
 - **Exports are copies.** Backup files, calendar entries and printed lists contain medicine names and dates. They are outside the app's protection once made. Tools → "Keep calendar reminders private" (a setting on each phone) makes calendar entries say only "Check medicine supply", with no names, pharmacy or Rx numbers; reminders already added keep their old wording until they're added again.
 
 ## Before a doctor's office hands it out

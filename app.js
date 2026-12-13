@@ -187,6 +187,7 @@
     }
     $('exampleBanner').hidden = !state.people.some((p) => p.example);
     const has = state.people.length > 0;
+    if (!has) view = 'home'; // the medication list needs someone on it (another window may have erased the list)
     $('welcome').hidden = has || view !== 'home';
     $('main').hidden = !has || view !== 'home';
     $('addMedTop').hidden = !has || view !== 'home';
@@ -332,7 +333,7 @@
       stage === 'requested' ? el('button', { class: 'primary', type: 'button', 'data-key': `${m.id}:ready`, onclick: () => setStage(m, 'ready') }, 'It’s ready for pickup') : null,
       el('button', { class: wantsOrder || stage === 'requested' ? '' : 'primary', type: 'button', 'data-key': `${m.id}:refill`, onclick: () => toggleAction(m.id, 'refill') }, 'Picked up a refill'),
       el('button', { type: 'button', 'data-key': `${m.id}:recount`, onclick: () => toggleAction(m.id, 'recount') }, 'Count and update'),
-      (isScheduled(m) || m.expiresOn) && !stage ? el('button', { type: 'button', 'data-key': `${m.id}:calendar`, onclick: () => addToCalendar([m]) }, 'Add to calendar') : null,
+      hasCalendarDates(m) && !stage ? el('button', { type: 'button', 'data-key': `${m.id}:calendar`, onclick: () => addToCalendar([m]) }, 'Add to calendar') : null,
       stage ? el('button', { class: 'link', type: 'button', 'data-key': `${m.id}:cancel`, onclick: () => setStage(m, null) }, 'Cancel request') : null,
       el('button', { class: 'link', type: 'button', 'data-key': `${m.id}:edit`, onclick: () => openMedForm(m) }, 'Edit'));
 
@@ -430,7 +431,7 @@
       } else Object.assign(m, { onHand: q, countedOn: d, verifiedOn: d });
       noteChange(); openAction = null; focusAfter = `${m.id}:${kind}`; save(); render();
       // The order date just moved: if this medicine is on the calendar, offer to update the reminder.
-      const offerCalendar = kind === 'refill' && m.calendarOn && (isScheduled(m) || SM.isDateStr(m.expiresOn))
+      const offerCalendar = kind === 'refill' && m.calendarOn && hasCalendarDates(m)
         ? { label: 'Update calendar', fn: () => addToCalendar([m]) } : null;
       done(kind === 'refill' ? `Added ${fmt(q)} to ${m.name}.${offerCalendar ? ' Your calendar reminder has the old date.' : ''}` : `Saved the count for ${m.name}.`, () => {
         Object.assign(m, before); save(); render(); done(`Undone. ${m.name} is back to how it was.`);
@@ -463,7 +464,7 @@
     const name = $('p_name').value.trim(); if (!name) return;
     if (editingPerson) Object.assign(state.people.find((p) => p.id === editingPerson), { name, allergies: $('p_allergies').value.trim() });
     else { const p = { id: uid(), name, allergies: $('p_allergies').value.trim() }; state.people.push(p); filter = p.id; }
-    save(); $('personForm').hidden = true; render(); done(`Saved ${name}.`);
+    noteChange(); save(); $('personForm').hidden = true; render(); done(`Saved ${name}.`);
   });
   $('personCancel').addEventListener('click', () => { $('personForm').hidden = true; });
   $('personDelete').addEventListener('click', () => {
@@ -486,7 +487,7 @@
     const name = $('firstName').value.trim(); if (!name) return;
     if (unreadable) return done('');
     const p = { id: uid(), name, allergies: '' };
-    state.people.push(p); filter = p.id; save(); render(); openMedForm();
+    state.people.push(p); filter = p.id; noteChange(); save(); render(); openMedForm();
   });
 
   // ---------- medicines ----------
@@ -507,7 +508,12 @@
     F('onHand').required = !m; F('countedOn').required = !m; $('countNote').hidden = !m;
     F('instructions').value = m?.instructions || '';
     F('lastFill').value = m?.lastFillDate || ''; F('confirmed').value = m?.confirmedRefill || '';
-    F('fillDays').value = String(val(m || {}, 'fillDays')); F('refills').value = m?.refillsLeft ?? '';
+    // A fill length that isn't one of the choices (28 days, from an older list or a backup) gets its own
+    // choice; otherwise the empty selection would save as 0 days.
+    const fd = String(val(m || {}, 'fillDays'));
+    for (const o of [...F('fillDays').options]) if (o.dataset.extra) o.remove();
+    if (![...F('fillDays').options].some((o) => o.value === fd)) { const o = new Option(`${fd} days`, fd); o.dataset.extra = '1'; F('fillDays').append(o); }
+    F('fillDays').value = fd; F('refills').value = m?.refillsLeft ?? '';
     F('controlled').checked = !!m?.controlled; F('prescriber').value = m?.prescriber || ''; F('pharmacy').value = m?.pharmacy || '';
     F('pharmacyPhone').value = m?.pharmacyPhone || ''; F('rx').value = m?.rxNumber || ''; F('expires').value = m?.expiresOn || '';
     F('lead').value = val(m || {}, 'leadDays'); F('buffer').value = val(m || {}, 'bufferDays'); F('pct').value = val(m || {}, 'eligiblePct'); F('recount').value = val(m || {}, 'recountDays');
@@ -594,6 +600,9 @@
   const PRIVATE_CAL = KEY + '.privateCal';
   const privateCal = () => { try { return localStorage.getItem(PRIVATE_CAL) === '1'; } catch (e) { return false; } };
   const PRIVATE_NOTE = 'Open Medicine Shelf to see the details.';
+  // A medicine has something to put on the calendar if it has an order date (taken on a schedule) or an
+  // expiry date that hasn't passed. An as-needed medicine that has already expired has neither.
+  const hasCalendarDates = (m) => isScheduled(m) || (SM.isDateStr(m.expiresOn) && m.expiresOn >= today());
   function buildIcs(meds) {
     const priv = privateCal();
     const t = today(), lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Medicine Shelf//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
@@ -615,7 +624,7 @@
     return lines.map(fold).join('\r\n') + '\r\n';
   }
   function addToCalendar(meds) {
-    const sched = meds.filter((m) => isScheduled(m) || SM.isDateStr(m.expiresOn));
+    const sched = meds.filter(hasCalendarDates);
     if (!sched.length) return toast('No order or expiry dates to add yet.');
     const fileName = privateCal() ? 'medicine-reminder.ics'
       : sched.length === 1 ? `order-${sched[0].name.replace(/[^\w-]+/g, '-').toLowerCase()}.ics` : 'medicine-order-dates.ics';
@@ -629,7 +638,8 @@
   // ---------- backup ----------
   async function backup() {
     const name = `medicine-shelf-backup-${today()}.json`;
-    const text = JSON.stringify({ app: 'medicine-shelf', version: DATA_VERSION, exportedAt: new Date().toISOString(), data: state }, null, 2);
+    // exportedOn is the local calendar day; exportedAt is in UTC, which is already tomorrow on a US evening.
+    const text = JSON.stringify({ app: 'medicine-shelf', version: DATA_VERSION, exportedAt: new Date().toISOString(), exportedOn: today(), data: state }, null, 2);
     const file = typeof File === 'function' ? new File([text], name, { type: 'application/json' }) : null;
     try {
       if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /android|iphone|ipad|ipod/i.test(navigator.userAgent)) {
@@ -653,13 +663,14 @@
         j.data = migrate(j.data, fileVersion);
         // Check every person and medicine; a damaged row is skipped instead of breaking the whole app.
         const clean = SM.cleanBackupData(j.data, uid);
-        const np = clean.people.length, nm = clean.meds.length, when = j.exportedAt ? nice(String(j.exportedAt).slice(0, 10)) : 'an unknown date';
+        // The day the file was made, on this phone's calendar (older files only have the UTC time).
+        const fileDate = SM.isDateStr(j.exportedOn) ? j.exportedOn : (() => { const d = new Date(j.exportedAt); return j.exportedAt && !isNaN(d) ? toStr(d) : null; })();
+        const np = clean.people.length, nm = clean.meds.length, when = fileDate ? nice(fileDate) : 'an unknown date';
         if (!np) { toast("That backup has no one in it that can be loaded."); return; }
         const skippedNote = clean.skipped ? `\n\n${clean.skipped} damaged ${clean.skipped === 1 ? 'entry' : 'entries'} in the file will be left out.` : '';
         if (!confirm(`This backup from ${when} has ${np} ${np === 1 ? 'person' : 'people'} and ${nm} ${nm === 1 ? 'medicine' : 'medicines'}: ${clean.people.map((x) => x.name).join(', ')}.${skippedNote}\n\nReplace everything on this device with it?`)) return;
         // The file you just restored from IS the latest backup of this list, so its date becomes the "last backup" date.
-        const fileDate = String(j.exportedAt || '').slice(0, 10);
-        const meta = Object.assign({}, j.data.meta, { lastBackup: SM.isDateStr(fileDate) ? fileDate : null, changesSinceBackup: 0 });
+        const meta = Object.assign({}, j.data.meta, { lastBackup: fileDate, changesSinceBackup: 0 });
         unreadable = null; // a restored backup replaces the damaged list; the damaged copy stays under its own key
         keepPrevious('restore');
         state = Object.assign(blank(), j.data, { people: clean.people, meds: clean.meds, meta });

@@ -128,6 +128,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 input, select { font: inherit; font-size: 1rem; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
 input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; flex: none; }
 .check { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: .95rem; }
+.check small { display: block; font-weight: 400; }
 details > summary { cursor: pointer; font-weight: 650; color: var(--accent); padding-block: 4px; }
 details[open] > summary { margin-bottom: 12px; }
 
@@ -363,7 +364,7 @@ details[open] > summary { margin-bottom: 12px; }
         <button type="button" data-act="medlist">Medication list for appointments</button>
         <button type="button" data-act="calendarAll">Add all order dates to my calendar</button>
       </div>
-      <label class="check" for="privateCal"><input id="privateCal" type="checkbox"> Keep calendar reminders private <small class="note">(no medicine names, pharmacy or Rx numbers; this device only)</small></label>
+      <label class="check" for="privateCal"><input id="privateCal" type="checkbox"> <span>Keep calendar reminders private <small class="note">(no medicine names, pharmacy or Rx numbers; this device only)</small></span></label>
       <div class="row">
         <button type="button" data-act="backup">Save a backup</button>
         <span class="btn file-btn">Restore a backup<input type="file" id="restoreFile" accept=".json,application/json" aria-label="Restore a backup file"></span>

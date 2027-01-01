@@ -1,8 +1,12 @@
 // Tests for the supply and date math in shelf-math.js, and for the flyer QR link. No dependencies.
 // Run from the repository folder:  TZ=America/New_York node tests/run.mjs
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 
+const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const require = createRequire(import.meta.url);
 const SM = require('../shelf-math.js');
 const flyer = require('../flyer.js');
@@ -359,6 +363,31 @@ test('flyer QR uses the hosted folder, never a placeholder or a file link', () =
   assert.equal(flyer.flyerQrUrl('https://my-office.netlify.app/flyer.html', 'file:///tmp/index.html'), 'https://my-office.netlify.app/');
   assert.equal(flyer.flyerQrUrl('https://my-office.netlify.app/flyer.html', 'not a url'), 'https://my-office.netlify.app/');
   assert.equal(flyer.flyerQrUrl('not a page'), published);
+});
+
+test('flyer displayUrl and patientBlurb format clinic recommendations cleanly', () => {
+  assert.equal(flyer.displayUrl('https://frankoo6.github.io/medicine-shelf/'), 'frankoo6.github.io/medicine-shelf');
+  assert.equal(flyer.displayUrl('http://localhost:8080/'), 'localhost:8080');
+  const generic = flyer.patientBlurb('https://frankoo6.github.io/medicine-shelf/');
+  assert.ok(generic.startsWith('Try Medicine Shelf'));
+  assert.ok(generic.includes('https://frankoo6.github.io/medicine-shelf/'));
+  const clinic = flyer.patientBlurb('https://clinic.netlify.app/shelf/', '  Oak Ridge Family Medicine  ');
+  assert.ok(clinic.startsWith('Oak Ridge Family Medicine recommends Medicine Shelf'));
+  assert.ok(clinic.includes('https://clinic.netlify.app/shelf/'));
+  // Placeholder or file URLs fall back to the published link in patientBlurb too.
+  const fromFile = flyer.patientBlurb('file:///tmp/flyer.html', 'Dr. Patel');
+  assert.ok(fromFile.includes(flyer.PUBLISHED));
+});
+
+test('every HTML page includes a strict Content-Security-Policy without inline scripts', () => {
+  for (const file of ['index.html', 'flyer.html', 'install-guide.html', 'office-sheet.html']) {
+    const html = readFileSync(join(rootDir, file), 'utf8');
+    assert.ok(html.includes('http-equiv="Content-Security-Policy"'), `${file} missing CSP`);
+    assert.ok(html.includes("script-src 'self'"), `${file} CSP missing script-src 'self'`);
+    // No inline <script> blocks without a src attribute
+    const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter((m) => !/\bsrc\s*=/.test(m[1]));
+    assert.equal(inlineScripts.length, 0, `${file} has inline script`);
+  }
 });
 
 // ---- Every few days or weeks ----

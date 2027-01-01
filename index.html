@@ -7,6 +7,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Medicine Shelf</title>
 <meta name="description" content="Track how much medicine your household has and when to reorder. Free, private, works offline. No sign-up.">
+<meta property="og:title" content="Medicine Shelf — Know when to reorder your medicines">
+<meta property="og:description" content="Free, private web app that tracks medicine supply and when to reorder. No account, no sign-up, works offline. Your list stays on your phone.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="icon-512.png">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#28457a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#151a19" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -245,7 +250,7 @@ details[open] > summary { margin-bottom: 12px; }
     <div class="actions"><button class="link" type="button" data-act="bigtext">Make the text larger</button><span class="note">·</span><span class="btn file-btn" style="border:none;padding:8px 2px;min-height:0;color:var(--accent);text-decoration:underline">Restore a backup<input type="file" class="restore-input" accept=".json,application/json" aria-label="Restore a backup file"></span></div>
     <p class="note">Medicine Shelf tracks supply only. It does not give medical or dosing advice. Always follow your prescription label, your pharmacist and your doctor.</p>
     <p class="note">Made by Frank DeCoste, a parent who built it for his own family. Questions about your medicines go to your pharmacy or prescriber.</p>
-    <p class="note"><a href="install-guide.html">Printable setup guide</a></p>
+    <div class="actions"><a href="flyer.html">Printable QR flyer</a><span class="note">·</span><a href="install-guide.html">Printable setup guide</a><span class="note">·</span><button class="link" type="button" data-act="shareApp">Share this app</button></div>
   </section>
 
   <!-- Main -->
@@ -343,9 +348,12 @@ details[open] > summary { margin-bottom: 12px; }
             <select id="f_fillDays"><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label>
           <label class="field" for="f_refills"><span>Refills left</span><input id="f_refills" type="number" min="0" inputmode="numeric" placeholder="On the bottle label"></label>
           <label class="check" for="f_controlled" style="align-self:end"><input id="f_controlled" type="checkbox"> Needs a new prescription every fill</label>
-          <label class="field" for="f_prescriber"><span>Prescribed by</span><input id="f_prescriber" autocomplete="off"></label>
-          <label class="field" for="f_pharmacy"><span>Pharmacy</span><input id="f_pharmacy" autocomplete="off"></label>
-          <label class="field" for="f_pharmacyPhone"><span>Pharmacy phone</span><input id="f_pharmacyPhone" type="tel" autocomplete="off"></label>
+          <label class="field" for="f_prescriber"><span>Prescribed by</span><input id="f_prescriber" list="dl_prescriber" autocomplete="off"></label>
+          <label class="field" for="f_pharmacy"><span>Pharmacy</span><input id="f_pharmacy" list="dl_pharmacy" autocomplete="off"></label>
+          <label class="field" for="f_pharmacyPhone"><span>Pharmacy phone</span><input id="f_pharmacyPhone" list="dl_pharmacyPhone" type="tel" autocomplete="off"></label>
+          <datalist id="dl_prescriber"></datalist>
+          <datalist id="dl_pharmacy"></datalist>
+          <datalist id="dl_pharmacyPhone"></datalist>
           <label class="field" for="f_rx"><span>Rx number</span><input id="f_rx" autocomplete="off"></label>
           <label class="field" for="f_expires"><span>Expiry date on the package <small>(optional)</small></span><input id="f_expires" type="date"><small>Most useful for medicines you keep on hand, like inhalers or rescue medicines.</small></label>
         </div>
@@ -413,6 +421,17 @@ details[open] > summary { margin-bottom: 12px; }
           <p>Medicine Shelf tracks supply only. It does not give medical or dosing advice, and its dates are estimates. Always follow your prescription label, your pharmacist and your doctor.</p>
         </div>
       </details>
+      <details>
+        <summary>Share or recommend Medicine Shelf</summary>
+        <div class="note" style="display:grid;gap:10px">
+          <p>Medicine Shelf is free, ad-free, and private. Share it with family members, caregivers, or patients:</p>
+          <div class="row">
+            <button type="button" data-act="shareApp">Share app link</button>
+            <button type="button" data-act="copyBlurb">Copy message for patients or family</button>
+          </div>
+          <p><b>For prescribers, pharmacists and clinics:</b> The app never sends a patient's list anywhere; it leaves the phone only if the patient chooses to export, print, copy or share it. There are no accounts or servers, and the app tracks supply only (no medical or dosing advice). Use the <a href="flyer.html">printable QR flyer</a> (full-page or 2-up half-sheets, with space for your office name) and the <a href="install-guide.html">large-print setup guide</a>, or paste the copied message into an After Visit Summary or patient portal.</p>
+        </div>
+      </details>
       <div class="row"><button type="button" data-act="bigtext" id="bigTextBtn">Make the text larger</button></div>
       <div class="row"><button class="link" type="button" data-act="erase">Erase everything on this device</button></div>
       <p class="note">Medicine Shelf is free and made by Frank DeCoste. Questions about your medicines go to your pharmacy or prescriber.</p>
@@ -422,11 +441,14 @@ details[open] > summary { margin-bottom: 12px; }
 
   <!-- Medication list for appointments -->
   <section id="medlistView" hidden>
-    <div class="actions noprint" style="margin-bottom:14px">
+    <div class="actions noprint" style="margin-bottom:8px">
       <button type="button" data-act="back">Back</button>
       <label class="field" for="mlPerson" style="flex:1 1 180px"><select id="mlPerson" aria-label="Whose list"></select></label>
       <button class="primary" type="button" data-act="print">Print or save as PDF</button>
+      <button type="button" data-act="copyMedlist">Copy as text</button>
+      <button type="button" data-act="shareMedlist" id="shareMedlistBtn" hidden>Share list</button>
     </div>
+    <p class="note noprint" style="margin-bottom:14px">Copied or shared lists include the person's name, allergies, medicines, prescribers, pharmacies and Rx numbers.</p>
     <article class="sheet" id="sheet"></article>
   </section>
   <div id="printSheets" aria-hidden="true"></div>

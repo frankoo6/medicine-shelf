@@ -4,7 +4,15 @@
 <title>How to set up Medicine Shelf on your phone</title>
 <style>
 @page{size:letter;margin:0.6in}
+*{box-sizing:border-box}
 body{font-family:Verdana,Arial,sans-serif;font-size:18pt;line-height:1.5;color:#000;background:#fff;max-width:7.5in;margin:0 auto;padding:0.3in}
+.controls{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.4;background:#f3f5f4;border:1px solid #c9d1ce;border-radius:10px;padding:14px 16px;margin-bottom:24px;display:grid;gap:10px}
+.controls label{display:grid;gap:4px;font-weight:600}
+.controls input{font:inherit;padding:9px 12px;min-height:44px;border:1px solid #c9d1ce;border-radius:8px;width:100%;background:#fff}
+.controls .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls button{font:inherit;padding:10px 16px;min-height:44px;border-radius:8px;border:1px solid #28457a;background:#28457a;color:#fff;font-weight:650;cursor:pointer}
+.controls a{color:#28457a}
+.controls button:focus-visible,.controls input:focus-visible,.controls a:focus-visible{outline:3px solid #28457a;outline-offset:2px}
 h1{font-size:28pt;color:#28457a;margin:0 0 .2em}
 h2{font-size:22pt;color:#28457a;border-bottom:3px solid #28457a;padding-bottom:.1em;margin-top:1.2em;page-break-after:avoid}
 ol{padding-left:1.6em}li{margin:.45em 0;padding-left:.2em}
@@ -14,9 +22,25 @@ b.btn{border:2px solid #000;border-radius:8px;padding:0 .3em;white-space:nowrap}
 .linkbox{display:flex;gap:.6em;align-items:center}.linkbox>div:last-child{flex:1;min-width:0}
 .qr{width:1.9in;height:1.9in;flex:none}.qr svg{width:100%;height:100%;display:block}
 ul ul,ol ul{margin:.2em 0}
+.shared-line{display:flex;gap:10px;align-items:baseline}
+.shared-line span{flex:1;border-bottom:2px solid #000;min-height:1.2em;padding-inline:4px;font-weight:bold}
+.shared-line span.filled{border-bottom-color:#999}
 section{page-break-inside:avoid}.newpage{page-break-before:always}
 p{margin:.5em 0}
+@media screen and (max-width:640px){.linkbox{flex-direction:column}.linkbox>div:last-child{width:100%}}
+@media print{.controls{display:none}body{padding:0;max-width:none}}
 </style></head><body>
+<div class="controls">
+  <label for="sharedBy">Shared by (optional — clinic, doctor or pharmacy)
+    <input id="sharedBy" type="text" autocomplete="organization" placeholder="Leave blank to write in by hand" maxlength="80"></label>
+  <div class="row">
+    <button type="button" id="print">Print setup guide</button>
+    <a href="flyer.html">Printable QR flyer</a>
+    <span>·</span>
+    <a href="./">Open Medicine Shelf</a>
+  </div>
+</div>
+
 <h1>How to set up Medicine Shelf</h1>
 <p>Medicine Shelf helps you keep track of how much medicine you have at home, and when to reorder.</p>
 <p>It is free. You do not need an account.</p>
@@ -116,7 +140,7 @@ Only taken when needed? Tick <b>Taken only as needed</b> instead. Then type a nu
 
 <section><h2>Need help?</h2>
 <p>Ask a family member, a friend, or the office that gave you this guide.</p>
-<p>Shared by: ______________________________</p>
+<p class="shared-line">Shared by:<span data-shared-text></span></p>
 </section>
 <script src="qrcode.js"></script>
 <script src="flyer.js"></script>

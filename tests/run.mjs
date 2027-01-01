@@ -485,5 +485,104 @@ test('saved lists: an every-few-days schedule sets the average a day; a broken o
   assert.equal(SM.medProblem(cleaned.meds[0]), null);
 });
 
+// ---- Different amounts on different days ----
+// 2 on Monday and Friday, 1 on the other days: 9 a week. Sunday first. Jan 3 2027 is a Sunday.
+const byDay = (o = {}) => ({ perDay: 9 / 7, weekDoses: [1, 2, 1, 1, 1, 2, 1], onHand: 9, countedOn: '2027-01-03', ...o });
+
+test('by weekday: run-out follows the real days, not the average', () => {
+  assert.equal(SM.isByWeekday(byDay()), true);
+  assert.equal(SM.plan(byDay()).runOut, '2027-01-10');                       // one full week
+  assert.equal(SM.plan(byDay({ onHand: 3 })).runOut, '2027-01-05');          // Mon 2, Tue 1
+  assert.equal(SM.plan(byDay({ onHand: 1 })).runOut, '2027-01-03');          // Monday needs 2, so 1 doesn't cover it
+  assert.equal(SM.plan(byDay({ onHand: 0 })).runOut, '2027-01-03');
+  assert.equal(SM.plan(byDay({ onHand: 90 })).runOut, '2027-03-14');         // ten weeks
+  assert.equal(SM.plan(byDay({ onHand: 90 })).orderBy, '2027-03-04');        // minus 3 pharmacy + 7 buffer
+});
+
+test('by weekday: the count drops by each day\'s own amount', () => {
+  const m = byDay({ onHand: 30 });
+  assert.deepEqual(['2027-01-03', '2027-01-04', '2027-01-05', '2027-01-08', '2027-01-10', '2027-01-11'].map((d) => SM.estimateOn(m, d)), [30, 28, 27, 23, 21, 19]);
+  assert.equal(SM.estimateOn(m, '2026-12-25'), 30);    // before the count: nothing used
+  assert.equal(SM.estimateOn(m, '2027-06-01'), 0);     // never below zero
+  const l = SM.live(m, '2027-01-04');
+  assert.equal(l.est, 28);
+  assert.equal(l.daysLeft, SM.diff('2027-01-04', l.p.runOut));
+});
+
+test('by weekday: days with none are skipped, and run-out is the day before the next dose', () => {
+  const m = { perDay: 3 / 7, weekDoses: [0, 1, 0, 1, 0, 1, 0], onHand: 3, countedOn: '2027-01-03' };   // Mon, Wed, Fri
+  assert.equal(SM.plan(m).runOut, '2027-01-10');       // next dose is Monday Jan 11
+  assert.equal(SM.estimateOn(m, '2027-01-05'), 2);
+  assert.equal(SM.plan({ ...m, onHand: 0 }).runOut, '2027-01-03');
+});
+
+test('by weekday: agrees with counting one day at a time, across daylight-saving changes', () => {
+  const weeks = [[1, 2, 1, 1, 1, 2, 1], [0, 1, 0, 1, 0, 1, 0], [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5], [0.1, 0.2, 0.3, 0, 0.1, 0.2, 0.3], [0, 0, 0, 0, 0, 0, 4]];
+  for (const weekDoses of weeks) for (let start = 0; start < 7; start++) for (const onHand of [0, 0.5, 1, 2.5, 4, 9, 31, 90]) {
+    const m = { perDay: SM.weekTotal(weekDoses) / 7, weekDoses, onHand, countedOn: SM.addDays('2026-10-28', start) };
+    let left = onHand, d = m.countedOn;
+    for (;;) {
+      const next = SM.addDays(d, 1), dose = weekDoses[SM.parse(next).getDay()];
+      if (dose > left + 1e-9) break;
+      left -= dose; d = next;
+      assert.ok(Math.abs(SM.estimateOn(m, d) - Math.max(0, left)) < 1e-6, `${weekDoses} ${onHand} ${d}`);
+    }
+    assert.equal(SM.plan(m).runOut, d, `${weekDoses} from ${m.countedOn} with ${onHand}`);
+  }
+});
+
+test('by weekday: the same amount every day gives the same dates as an every-day medicine', () => {
+  for (const onHand of [0, 1, 7, 20, 61]) {
+    const daily = { perDay: 2, onHand, countedOn: '2027-01-06', lastFillDate: '2027-01-01' };
+    assert.deepEqual(SM.live({ ...daily, weekDoses: [2, 2, 2, 2, 2, 2, 2] }, '2027-01-08'), SM.live(daily, '2027-01-08'));
+  }
+});
+
+test('by weekday: refills use the weekly total', () => {
+  assert.equal(SM.suggestedPickup(byDay()), 39);                             // 9 / 7 x 30 = 38.57
+  assert.equal(SM.suggestedPickup(byDay({ unit: 'mL' })), 38.57);
+  const after = SM.applyPickup(byDay(), 36, '2027-01-04');
+  assert.equal(after.onHand, 43);                                            // 9 - Monday's 2 + 36
+  assert.ok(Math.abs(after.lastFillDaysSupply - 28) < 1e-9);
+  assert.equal(SM.plan({ ...byDay(), ...after }).eligible, '2027-01-25');    // 28 x 75% = 21 days
+});
+
+test('by weekday: only a real change counts as a new schedule', () => {
+  assert.equal(SM.sameSchedule(byDay(), byDay()), true);
+  assert.equal(SM.sameSchedule(byDay(), byDay({ weekDoses: [1, 1, 2, 1, 1, 2, 1] })), false);   // same total, different days
+  assert.equal(SM.sameSchedule(byDay(), { perDay: 9 / 7 }), false);
+  assert.equal(SM.sameSchedule(byDay(), weekly()), false);
+});
+
+test('by weekday: grouped for describing in words', () => {
+  const g = (weekDoses) => SM.weekdayGroups({ weekDoses }).map((x) => `${x.amount}:${x.rest ? 'rest' : x.days.join('')}`);
+  assert.deepEqual(g([1, 2, 1, 1, 1, 2, 1]), ['2:15', '1:rest']);
+  assert.deepEqual(g([2, 1, 1, 1, 1, 1, 2]), ['2:60', '1:rest']);            // Saturday, then Sunday
+  assert.deepEqual(g([0, 1, 0, 1, 0, 1, 0]), ['1:135', '0:rest']);
+  assert.deepEqual(g([2, 2, 2, 2, 2, 2, 2]), ['2:rest']);
+  assert.deepEqual(g([1, 2, 3, 4, 5, 6, 7]), ['2:1', '3:2', '4:3', '5:4', '6:5', '7:6', '1:0']);
+});
+
+test('saved lists: a by-weekday schedule is kept, repaired or dropped safely', () => {
+  const ok = SM.normalizeMed({ weekDoses: [1, 2, 1, 1, 1, 2, 1] });
+  assert.equal(ok.perDay, 9 / 7);                                            // a missing average is worked out
+  for (const weekDoses of [[1, 2], [0, 0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1, -1], [1, 1, 1, 1, 1, 1, '1'], 'x', [1, 1, 1, 1, 1, 1, null]]) {
+    const bad = SM.normalizeMed({ perDay: 1, weekDoses });
+    assert.equal('weekDoses' in bad, false, JSON.stringify(weekDoses));
+    assert.equal(bad.perDay, 1);
+  }
+  // Edited in an older copy of the app, which leaves weekDoses behind: the edit wins.
+  const edited = SM.normalizeMed(byDay({ perDay: 3 }));
+  assert.equal('weekDoses' in edited, false);
+  assert.equal(edited.perDay, 3);
+  const nowWeekly = SM.normalizeMed(byDay({ everyDays: 7, perDose: 1, doseOn: '2027-01-04' }));
+  assert.equal('weekDoses' in nowWeekly, false);
+  assert.equal(SM.isInterval(nowWeekly), true);
+  assert.equal('weekDoses' in SM.normalizeMed(byDay({ prn: true })), false);
+  const c = SM.cleanBackupData(JSON.parse(JSON.stringify({ people: [{ id: 'p', name: 'A' }], meds: [{ id: 'm', personId: 'p', name: 'X', ...byDay() }] })));
+  assert.deepEqual(c.meds[0].weekDoses, [1, 2, 1, 1, 1, 2, 1]);              // a backup brings it back unchanged
+  assert.equal(SM.plan(c.meds[0]).runOut, '2027-01-10');
+});
+
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length) { console.log('\n' + failures.join('\n\n')); process.exit(1); }

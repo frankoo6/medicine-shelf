@@ -157,6 +157,41 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
+  const PUBLISHED_URL = 'https://frankoo6.github.io/medicine-shelf/';
+  function appShareUrl() {
+    try {
+      const u = new URL('./', location.href);
+      const h = u.hostname.toLowerCase().replace(/\.$/, '');
+      const placeholder = h === 'example.org' || h === 'example.com' || h === 'example.net'
+        || h.endsWith('.example.org') || h.endsWith('.example.com') || h.endsWith('.example.net');
+      if ((u.protocol === 'http:' || u.protocol === 'https:') && !placeholder) return u.href;
+    } catch (e) {}
+    return PUBLISHED_URL;
+  }
+  const shortUrl = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+    } catch (e) {}
+    try {
+      const ta = el('textarea', { readonly: true, style: 'position:fixed;opacity:0' }, text);
+      document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+      return !!ok;
+    } catch (e) { return false; }
+  }
+  function patientBlurb() {
+    return `Try Medicine Shelf — a free, private app that tracks how much medicine you have at home and when to reorder. No account or sign-up needed, and your list stays only on your phone: ${appShareUrl()}`;
+  }
+  async function shareApp() {
+    const url = appShareUrl();
+    const text = 'A free, private app that tracks how much medicine you have at home and when to reorder. No sign-up; your list stays on your phone.';
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: 'Medicine Shelf', text, url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const ok = await copyText(url);
+    toast(ok ? 'App link copied. Paste it into a text, email or portal message.' : `Share this link: ${url}`);
+  }
 
   // ---------- view state ----------
   let view = 'home', filter = 'all', editingMed = null, editingPerson = null, openAction = null;
@@ -492,10 +527,19 @@
   // ---------- medicines ----------
   const F = (k) => $('f_' + k);
   const numOrNull = (v) => (v === '' || v == null ? null : Number(v));
+  function fillSuggestions() {
+    const uniq = (fn) => [...new Set(state.meds.map(fn).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const fill = (id, vals) => { const dl = $(id); if (dl) dl.replaceChildren(...vals.map((v) => el('option', { value: v }))); };
+    fill('dl_prescriber', uniq((m) => m.prescriber && m.prescriber.trim()));
+    fill('dl_pharmacy', uniq((m) => m.pharmacy && m.pharmacy.trim()));
+    fill('dl_pharmacyPhone', uniq((m) => m.pharmacyPhone && m.pharmacyPhone.trim()));
+  }
   function openMedForm(m) {
     editingMed = m ? m.id : null;
+    fillSuggestions();
     F('countedOn').max = today(); F('lastFill').max = today();
-    $('medFormTitle').textContent = m ? `Edit ${m.name}` : 'Add a medicine';
+    const medTitle = m && typeof m.name === 'string' && m.name.trim() ? `Edit ${m.name}` : m ? 'Edit medicine' : 'Add a medicine';
+    $('medFormTitle').textContent = medTitle;
     F('person').replaceChildren(...state.people.map((p) => new Option(p.name, p.id)));
     const known = (id) => state.people.some((p) => p.id === id);
     F('person').value = m && known(m.personId) ? m.personId : filter !== 'all' && known(filter) ? filter : state.people[0].id;
@@ -515,6 +559,12 @@
     $('personForm').hidden = true; $('medForm').hidden = false; scrollTo($('medForm')); F('name').focus({ preventScroll: true });
   }
   F('prn').addEventListener('change', () => { $('minWrap').hidden = !F('prn').checked; F('min').required = F('prn').checked; });
+  F('pharmacy').addEventListener('change', () => {
+    if (F('pharmacyPhone').value.trim()) return;
+    const picked = F('pharmacy').value.trim().toLowerCase(); if (!picked) return;
+    const match = state.meds.find((x) => x.pharmacy && x.pharmacy.trim().toLowerCase() === picked && x.pharmacyPhone && x.pharmacyPhone.trim());
+    if (match) F('pharmacyPhone').value = match.pharmacyPhone.trim();
+  });
   $('medCancel').addEventListener('click', () => { $('medForm').hidden = true; });
   $('addMedTop').addEventListener('click', () => openMedForm());
   $('medDelete').addEventListener('click', () => {
@@ -707,6 +757,13 @@
   });
 
   // ---------- medication list for appointments ----------
+  // Refill status note for prescribers on the appointment list.
+  function sheetRefillNote(m) {
+    if (m.controlled) return 'Needs new Rx each fill';
+    if (m.refillsLeft === 0) return '0 refills left — needs new Rx';
+    if (typeof m.refillsLeft === 'number') return `${m.refillsLeft} refill${m.refillsLeft === 1 ? '' : 's'} left`;
+    return '';
+  }
   // The printable medication list for one person, as a list of nodes.
   function sheetContent(p) {
     const meds = state.meds.filter((m) => m.personId === p.id).sort((a, b) => a.name.localeCompare(b.name));
@@ -717,14 +774,38 @@
       meds.length
         ? el('div', { class: 'scroll' }, el('table', {},
             el('thead', {}, el('tr', {}, ['Medicine', 'Strength', 'How it is taken', 'Prescribed by', 'Pharmacy and Rx'].map((h) => el('th', { scope: 'col' }, h)))),
-            el('tbody', {}, meds.map((m) => el('tr', {},
-              el('td', {}, el('b', {}, m.name)), el('td', {}, m.strength || ''), el('td', {}, how(m)), el('td', {}, m.prescriber || ''),
-              el('td', {}, [m.pharmacy, m.rxNumber && `Rx ${m.rxNumber}`].filter(Boolean).join(' · ')))))))
+            el('tbody', {}, meds.map((m) => {
+              const refillNote = sheetRefillNote(m);
+              const pharmBits = [m.pharmacy, m.pharmacyPhone, m.rxNumber && `Rx ${m.rxNumber}`].filter(Boolean).join(' · ');
+              return el('tr', {},
+                el('td', {}, el('b', {}, m.name), refillNote ? el('div', { class: 'note', style: 'font-size:.82rem' }, refillNote) : null),
+                el('td', {}, m.strength || ''),
+                el('td', {}, how(m)),
+                el('td', {}, m.prescriber || ''),
+                el('td', {}, pharmBits));
+            }))))
         : el('p', { class: 'note' }, `No medicines entered for ${p.name} yet.`),
       el('div', {}, el('b', {}, 'Other medicines, vitamins or supplements'), el('div', { class: 'write-lines' }, el('span'), el('span'))),
       el('div', {}, el('b', {}, 'Changes made at this visit'), el('div', { class: 'write-lines' }, el('span'), el('span'), el('span'))),
-      el('p', { class: 'note' }, 'Show this list at appointments and the pharmacy. Made with Medicine Shelf, which tracks supply only.'),
+      el('p', { class: 'note' }, `Show this list at appointments and the pharmacy. Made with Medicine Shelf (${shortUrl(appShareUrl())}) — free, private supply tracker. Tracks supply only.`),
     ];
+  }
+  function sheetPlainText(p) {
+    const meds = state.meds.filter((m) => m.personId === p.id).sort((a, b) => a.name.localeCompare(b.name));
+    const how = (m) => m.instructions || (m.prn ? 'As needed' : `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)} a day`);
+    const lines = [`Medication list for ${p.name} (updated ${nice(today())})`, `Allergies: ${p.allergies || 'None listed'}`, ''];
+    if (!meds.length) lines.push('No medicines entered yet.');
+    for (const m of meds) {
+      const head = [m.name, m.strength].filter(Boolean).join(' ');
+      const extras = [how(m), sheetRefillNote(m), m.prescriber && `Prescriber: ${m.prescriber}`, m.pharmacy && `Pharmacy: ${m.pharmacy}`, m.pharmacyPhone, m.rxNumber && `Rx ${m.rxNumber}`].filter(Boolean).join(' · ');
+      lines.push(`- ${head}: ${extras}`);
+    }
+    lines.push('', `Made with Medicine Shelf (${shortUrl(appShareUrl())}) — tracks supply only.`);
+    return lines.join('\n');
+  }
+  function currentSheetPerson() {
+    const sel = $('mlPerson');
+    return state.people.find((x) => x.id === sel.value) || state.people[0];
   }
   function renderSheet() {
     // Rebuilt every time so a renamed person shows the new name; the current choice is kept.
@@ -732,8 +813,10 @@
     const keep = sel.value || (filter !== 'all' ? filter : state.people[0].id);
     sel.replaceChildren(...state.people.map((p) => new Option(`${p.name}'s list`, p.id)));
     sel.value = state.people.some((p) => p.id === keep) ? keep : state.people[0].id;
-    const p = state.people.find((x) => x.id === sel.value) || state.people[0];
+    const p = currentSheetPerson();
     $('sheet').replaceChildren(...sheetContent(p));
+    const shareBtn = $('shareMedlistBtn');
+    if (shareBtn) shareBtn.hidden = typeof navigator.share !== 'function';
   }
   // Printing from the main screen (the phone's own Print or Share > Print) prints the medication lists
   // for whoever is shown, one page each, instead of a blank page.
@@ -753,6 +836,18 @@
     if (act === 'medlist') { view = 'medlist'; $('mlPerson').replaceChildren(); render(); window.scrollTo(0, 0); }
     else if (act === 'back') { view = 'home'; render(); }
     else if (act === 'print') window.print();
+    else if (act === 'copyMedlist') {
+      const p = currentSheetPerson(); if (!p) return;
+      copyText(sheetPlainText(p)).then((ok) => toast(ok ? `Copied ${p.name}'s medication list.` : "Couldn't copy automatically. Use Print or save as PDF instead."));
+    }
+    else if (act === 'shareMedlist') {
+      const p = currentSheetPerson(); if (!p || typeof navigator.share !== 'function') return;
+      navigator.share({ title: `Medication list for ${p.name}`, text: sheetPlainText(p) }).catch(() => {});
+    }
+    else if (act === 'shareApp') shareApp();
+    else if (act === 'copyBlurb') {
+      copyText(patientBlurb()).then((ok) => toast(ok ? 'Message copied — ready to paste into a text, email or patient portal.' : `Share this link: ${appShareUrl()}`));
+    }
     else if (act === 'calendarAll') addToCalendar(state.meds.filter((m) => filter === 'all' || m.personId === filter));
     else if (act === 'reload') {
       const waiting = swReg && swReg.waiting;

@@ -6,21 +6,26 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Medicine Shelf Flyer</title>
 <style>
-/* Layout: one letter-size page — headline, big QR code, three steps, privacy line, "shared by" blank. Controls above it are screen-only. */
+/* Layout: one letter-size page (or two half-page handouts) — headline, big QR code, three steps, privacy line, "shared by" line. Controls above it are screen-only. */
 :root { --ink: #1b2220; --muted: #55605d; --line: #c9d1ce; --accent: #28457a; --soft: #e4eaf4; --bg: #f3f5f4; --paper: #fff;
   --f: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color-scheme: light; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 var(--f); }
 .controls { max-width: 760px; margin: 0 auto; padding: 18px 16px 0; display: grid; gap: 10px; }
+.controls .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .controls label { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
-.controls input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; width: 100%; }
+.controls input, .controls select { font: inherit; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; width: 100%; background: var(--paper); color: var(--ink); }
 .controls .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .controls p { margin: 0; color: var(--muted); font-size: .9rem; }
-button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 650; cursor: pointer; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.controls a { color: var(--accent); }
+.status { min-height: 1.3em; font-weight: 600; color: var(--accent); font-size: .92rem; }
+button { font: inherit; padding: 10px 16px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-weight: 600; cursor: pointer; }
+button.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 650; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .page { max-width: 760px; margin: 18px auto 40px; background: var(--paper); padding: 44px 48px; display: grid; gap: 26px; border: 1px solid var(--line); }
 .top { display: flex; align-items: center; gap: 12px; color: var(--accent); font-weight: 700; letter-spacing: .02em; }
-.rx { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 2.5px solid var(--accent); border-radius: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
+.rx { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 2.5px solid var(--accent); border-radius: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; flex: none; }
 h1 { margin: 0; font-size: 2.6rem; line-height: 1.08; letter-spacing: -.015em; text-wrap: balance; }
 .lede { margin: 0; font-size: 1.25rem; color: var(--muted); max-width: 34ch; }
 .mid { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; }
@@ -34,30 +39,71 @@ ol b { display: block; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .facts div { background: var(--soft); border-radius: 10px; padding: 12px 14px; font-size: .98rem; }
 .facts b { display: block; color: var(--accent); }
-.shared { display: flex; gap: 10px; align-items: end; font-weight: 600; }
-.shared span { flex: 1; border-bottom: 1.5px solid var(--ink); height: 1.4em; }
+.shared { display: flex; gap: 10px; align-items: baseline; font-weight: 600; }
+.shared span { flex: 1; border-bottom: 1.5px solid var(--ink); min-height: 1.4em; padding-inline: 4px; font-weight: 650; }
+.shared span.filled { border-bottom-color: var(--line); }
 .fine { margin: 0; font-size: .8rem; color: var(--muted); }
+
+/* Two half-page handouts on one letter sheet (cut along the dashed line). */
+.half-sheet { max-width: 760px; margin: 18px auto 40px; background: var(--paper); border: 1px solid var(--line); padding: 24px 32px; display: grid; gap: 0; }
+.half-card { display: grid; gap: 12px; padding-block: 14px; }
+.half-card + .half-card { border-top: 1.5px dashed var(--line); padding-top: 22px; margin-top: 10px; }
+.half-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.half-card h2 { margin: 0; font-size: 1.45rem; line-height: 1.15; letter-spacing: -.01em; }
+.half-mid { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; }
+.half-card .qr { width: 148px; gap: 4px; }
+.half-card .qr svg { width: 148px; height: 148px; }
+.half-card .url { font-size: .72rem; }
+.half-card ol { gap: 8px; }
+.half-card ol li { font-size: .94rem; grid-template-columns: 26px 1fr; gap: 8px; }
+.half-card ol li::before { width: 24px; height: 24px; font-size: .85rem; }
+.half-card .facts { gap: 8px; }
+.half-card .facts div { padding: 8px 10px; font-size: .86rem; }
+.half-card .shared { font-size: .92rem; }
+.half-card .fine { font-size: .74rem; }
+
 @media (max-width: 640px) {
-  .page { padding: 28px 20px; margin-inline: 16px; }
+  .controls .grid2 { grid-template-columns: 1fr; }
+  .page, .half-sheet { padding: 28px 20px; margin-inline: 16px; }
   h1 { font-size: 2rem; }
-  .mid { grid-template-columns: 1fr; justify-items: center; }
+  .mid, .half-mid { grid-template-columns: 1fr; justify-items: center; }
   .facts { grid-template-columns: 1fr; }
 }
 @media print {
   body { background: #fff; font-size: 12pt; }
   .controls { display: none; }
   .page { border: none; margin: 0; max-width: none; padding: 0; gap: 22px; }
-  @page { size: letter; margin: 14mm; }
+  .half-sheet { border: none; margin: 0; max-width: none; padding: 0; }
+  .half-card { padding-block: 6mm; break-inside: avoid; }
+  .half-card + .half-card { padding-top: 8mm; margin-top: 2mm; }
+  @page { size: letter; margin: 12mm; }
 }
 </style>
 </head>
 <body>
 <div class="controls">
-  <label for="url">Link the QR code opens
-    <input id="url" type="url" inputmode="url" spellcheck="false"></label>
-  <div class="row"><button type="button" id="print">Print flyer</button></div>
-  <p>This is filled in from where the flyer is hosted. Opened from a file on your computer, it uses the published app. Scan the code with a phone before printing a stack.</p>
-  <p><a href="install-guide.html">Printable setup guide</a> for families.</p>
+  <div class="grid2">
+    <label for="url">Link the QR code opens
+      <input id="url" type="url" inputmode="url" spellcheck="false"></label>
+    <label for="sharedBy">Shared by <small style="font-weight:400;color:var(--muted)">(optional — clinic, doctor or pharmacy)</small>
+      <input id="sharedBy" type="text" autocomplete="organization" placeholder="Leave blank to write in by hand" maxlength="80"></label>
+  </div>
+  <div class="row">
+    <label for="layout" style="flex:0 1 260px">Paper layout
+      <select id="layout">
+        <option value="full">Full-page flyer (1 per page)</option>
+        <option value="half">Half-page handouts (2 per page, cut in half)</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <button type="button" class="primary" id="print">Print flyer</button>
+    <button type="button" id="copyLink">Copy app link</button>
+    <button type="button" id="copyBlurb">Copy patient portal message</button>
+  </div>
+  <div class="status" id="copyStatus" role="status" aria-live="polite"></div>
+  <p>The link is filled in from where the flyer is hosted. Opened from a file on your computer, it uses the published app. Scan the code with a phone before printing a stack.</p>
+  <p><a href="./">Open Medicine Shelf</a> · <a href="install-guide.html">Printable large-print setup guide</a> for families.</p>
 </div>
 
 <main class="page">
@@ -67,7 +113,7 @@ ol b { display: block; }
     <p class="lede">A free app that counts down each medicine and tells you the day to call the pharmacy.</p>
   </div>
   <div class="mid">
-    <div class="qr"><div id="qr" role="img" aria-label="QR code linking to the app"></div><div class="url" id="urlText"></div></div>
+    <div class="qr"><div id="qr" data-qr role="img" aria-label="QR code linking to the app"></div><div class="url" id="urlText" data-url-text></div></div>
     <ol>
       <li><span><b>Scan with your phone camera.</b>Point the camera at the code and tap the link.</span></li>
       <li><span><b>Add it to your home screen.</b>iPhone: tap Share, then "Add to Home Screen". Android: tap Install.</span></li>
@@ -79,9 +125,56 @@ ol b { display: block; }
     <div><b>Private</b>Your list stays on your phone. It isn't sent to anyone.</div>
     <div><b>Whole family</b>Track medicines for everyone you care for.</div>
   </div>
-  <div class="shared">Shared by<span></span></div>
+  <div class="shared">Shared by<span data-shared-text></span></div>
   <p class="fine">Medicine Shelf tracks how much medicine you have. It does not give medical advice. Always follow your prescription label, your pharmacist and your doctor.</p>
 </main>
+
+<section class="half-sheet" id="halfSheet" hidden aria-label="Two half-page handouts">
+  <article class="half-card">
+    <div class="half-head">
+      <div class="top"><span class="rx" style="width:32px;height:32px;font-size:.9rem">Rx</span>Medicine Shelf</div>
+      <span style="font-size:.85rem;color:var(--muted);font-weight:600">Free · Private · No sign-up</span>
+    </div>
+    <h2>Know when to reorder your medicines, before you run out</h2>
+    <div class="half-mid">
+      <div class="qr"><div data-qr role="img" aria-label="QR code linking to the app"></div><div class="url" data-url-text></div></div>
+      <ol>
+        <li><span><b>Scan with your phone camera</b> and tap the link.</span></li>
+        <li><span><b>Add to your home screen.</b> iPhone: Share → Add to Home Screen. Android: Install.</span></li>
+        <li><span><b>Add each medicine.</b> Enter how many you have and how many you take a day.</span></li>
+      </ol>
+    </div>
+    <div class="facts">
+      <div><b>No sign-up</b>No account or password.</div>
+      <div><b>Private</b>Stays only on your phone.</div>
+      <div><b>Whole family</b>Track everyone in one place.</div>
+    </div>
+    <div class="shared">Shared by<span data-shared-text></span></div>
+    <p class="fine">Tracks medicine supply only — not medical advice. Always follow your prescription label, pharmacist and doctor.</p>
+  </article>
+  <article class="half-card">
+    <div class="half-head">
+      <div class="top"><span class="rx" style="width:32px;height:32px;font-size:.9rem">Rx</span>Medicine Shelf</div>
+      <span style="font-size:.85rem;color:var(--muted);font-weight:600">Free · Private · No sign-up</span>
+    </div>
+    <h2>Know when to reorder your medicines, before you run out</h2>
+    <div class="half-mid">
+      <div class="qr"><div data-qr role="img" aria-label="QR code linking to the app"></div><div class="url" data-url-text></div></div>
+      <ol>
+        <li><span><b>Scan with your phone camera</b> and tap the link.</span></li>
+        <li><span><b>Add to your home screen.</b> iPhone: Share → Add to Home Screen. Android: Install.</span></li>
+        <li><span><b>Add each medicine.</b> Enter how many you have and how many you take a day.</span></li>
+      </ol>
+    </div>
+    <div class="facts">
+      <div><b>No sign-up</b>No account or password.</div>
+      <div><b>Private</b>Stays only on your phone.</div>
+      <div><b>Whole family</b>Track everyone in one place.</div>
+    </div>
+    <div class="shared">Shared by<span data-shared-text></span></div>
+    <p class="fine">Tracks medicine supply only — not medical advice. Always follow your prescription label, pharmacist and doctor.</p>
+  </article>
+</section>
 
 <script src="qrcode.js"></script>
 <script src="flyer.js"></script>

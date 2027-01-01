@@ -1,22 +1,52 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>How to set up Medicine Shelf on your phone</title>
 <style>
 @page{size:letter;margin:0.6in}
+*{box-sizing:border-box}
 body{font-family:Verdana,Arial,sans-serif;font-size:18pt;line-height:1.5;color:#000;background:#fff;max-width:7.5in;margin:0 auto;padding:0.3in}
+.controls{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.4;background:#f3f5f4;border:1px solid #c9d1ce;border-radius:10px;padding:14px 16px;margin-bottom:24px;display:grid;gap:10px}
+.controls label{display:grid;gap:4px;font-weight:600}
+.controls input{font:inherit;padding:9px 12px;min-height:44px;border:1px solid #c9d1ce;border-radius:8px;width:100%;background:#fff}
+.controls .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls button{font:inherit;padding:10px 16px;min-height:44px;border-radius:8px;border:1px solid #28457a;background:#28457a;color:#fff;font-weight:650;cursor:pointer}
+.controls a{color:#28457a}
+.controls button:focus-visible,.controls input:focus-visible,.controls a:focus-visible{outline:3px solid #28457a;outline-offset:2px}
 h1{font-size:28pt;color:#28457a;margin:0 0 .2em}
 h2{font-size:22pt;color:#28457a;border-bottom:3px solid #28457a;padding-bottom:.1em;margin-top:1.2em;page-break-after:avoid}
 ol{padding-left:1.6em}li{margin:.45em 0;padding-left:.2em}
 b.btn{border:2px solid #000;border-radius:8px;padding:0 .3em;white-space:nowrap}
-.box{border:3px solid #28457a;border-radius:10px;padding:.4em .8em;margin:.8em 0}
-.link{font-size:20pt;font-weight:bold;word-break:break-all}
+.box{border:3px solid #28457a;border-radius:10px;padding:.5em .8em;margin:.8em 0;display:flex;flex-wrap:wrap;gap:.8em;align-items:center;justify-content:space-between}
+.box-text{flex:1 1 260px}
+.box-qr{width:130px;height:130px;flex:none}
+.box-qr svg{width:130px;height:130px;display:block}
+.link{font-size:18pt;font-weight:bold;word-break:break-all}
+.shared-line{display:flex;gap:10px;align-items:baseline}
+.shared-line span{flex:1;border-bottom:2px solid #000;min-height:1.2em;padding-inline:4px;font-weight:bold}
+.shared-line span.filled{border-bottom-color:#999}
 section{page-break-inside:avoid}.newpage{page-break-before:always}
 p{margin:.5em 0}
+@media print{.controls{display:none}body{padding:0;max-width:none}}
 </style></head><body>
+<div class="controls">
+  <label for="sharedBy">Shared by (optional — clinic, doctor or pharmacy)
+    <input id="sharedBy" type="text" autocomplete="organization" placeholder="Leave blank to write in by hand" maxlength="80"></label>
+  <div class="row">
+    <button type="button" id="print">Print setup guide</button>
+    <a href="flyer.html">Printable QR flyer</a>
+    <span>·</span>
+    <a href="./">Open Medicine Shelf</a>
+  </div>
+</div>
+
 <h1>How to set up Medicine Shelf</h1>
 <p>Medicine Shelf helps you keep track of how much medicine you have at home, and when to reorder.</p>
 <p>It is free. You do not need an account.</p>
-<div class="box"><p>The app link:</p><p class="link">https://frankoo6.github.io/medicine-shelf/</p></div>
+<div class="box">
+  <div class="box-text"><p>The app link (or scan the code):</p><p class="link" data-url-text="full">https://frankoo6.github.io/medicine-shelf/</p></div>
+  <div class="box-qr" data-qr role="img" aria-label="QR code linking to Medicine Shelf"></div>
+</div>
 <p>Take your time. Do one step, then the next. A friend or family member can help.</p>
 
 <section><h2>Part 1: Open the app</h2>
@@ -106,6 +136,8 @@ p{margin:.5em 0}
 
 <section><h2>Need help?</h2>
 <p>Ask a family member, a friend, or the office that gave you this guide.</p>
-<p>Shared by: ______________________________</p>
+<p class="shared-line">Shared by:<span data-shared-text></span></p>
 </section>
+<script src="qrcode.js"></script>
+<script src="flyer.js"></script>
 </body></html>

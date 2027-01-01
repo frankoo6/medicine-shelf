@@ -12,8 +12,8 @@ A free, private web app that families install on their phones to track how much 
 | `tests/run.mjs` | Tests for the math, refills, decimals, the shared data checks, damaged-data handling, the undo window, expiry, recount reminders and the "Needs doing today" list: `TZ=America/New_York node tests/run.mjs` (no installs needed) |
 | `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` | Let phones install it to the home screen with its own icon |
 | `sw.js` | Lets the app open with no internet |
-| `flyer.html` + `flyer.js` + `qrcode.js` | Printable one-page flyer with a QR code that points to wherever you host the app |
-| `install-guide.html` | Printable family setup guide in large type: open the app, add it to the home screen, add the first person and medicine, save a backup |
+| `flyer.html` + `flyer.js` + `qrcode.js` | Printable flyer (full-page or 2-up half-sheets) with a QR code, optional "Shared by" clinic name, and copyable patient portal message |
+| `install-guide.html` | Printable family setup guide in large type with a QR code and optional "Shared by" line: open the app, add it to the home screen, add the first person and medicine, save a backup |
 
 ## Hosting it
 
@@ -27,11 +27,15 @@ Opening `index.html` straight from your computer works for a quick look, but it 
 
 ## The flyer
 
-Open `flyer.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/flyer.html`). It fills in the app's link and draws the QR code. **Scan it with a phone before printing a stack**, then print on letter paper. The "Shared by" line is blank so any office can write in its name.
+Open `flyer.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/flyer.html`). It fills in the app's link and draws the QR code. **Scan it with a phone before printing a stack**, then print on letter paper.
+
+- Choose **Full-page flyer (1 per page)** for waiting rooms and exam rooms, or **Half-page handouts (2 per page, cut in half)** for checkout desks and discharge folders.
+- Type your clinic, doctor or pharmacy name in **Shared by** to print it on every sheet, or leave it blank to write in by hand.
+- Use **Copy app link** or **Copy patient portal message** to paste a ready-made recommendation into an After Visit Summary (AVS), MyChart message, email or text.
 
 ## The setup guide
 
-Open `install-guide.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/install-guide.html`). It is a large-type walkthrough a family can follow on letter paper: open the app, put it on the home screen, add the first person and medicine, and save a backup. Print it and hand it out with the flyer. The "Shared by" line is blank so any office can write in its name. The app link printed on the guide is the published page, `https://frankoo6.github.io/medicine-shelf/`. The app's first screen and the Tools section each have a small link to this page, and so does the flyer page (on screen only, above the print button).
+Open `install-guide.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/install-guide.html`). It is a large-type walkthrough a family can follow on letter paper: open the app, put it on the home screen, add the first person and medicine, and save a backup. Print it and hand it out with the flyer. It includes a scannable QR code, uses the hosted app link (or `https://frankoo6.github.io/medicine-shelf/` when opened from a local file), and lets offices type in a **Shared by** name or leave it blank. The app's welcome screen, Tools section, and flyer page all link to both handouts.
 
 ## Updating the app later
 

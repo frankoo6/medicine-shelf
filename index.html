@@ -134,6 +134,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pair { display: flex; gap: 8px; }
 .pair > input { flex: 1 1 0; }
 .pair > select { flex: 1 1 0; }
+.week { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; }
+.week legend { padding: 0; margin-bottom: 5px; font-size: .92rem; font-weight: 600; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.days label { display: grid; gap: 3px; font-size: .88rem; }
+@media (max-width: 560px) { .days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 input, select { font: inherit; font-size: 1rem; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
 input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; flex: none; }
 .check { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: .95rem; }
@@ -326,8 +331,21 @@ details[open] > summary { margin-bottom: 12px; }
         <label class="field" for="f_unit"><span>Counted as</span>
           <select id="f_unit"><option>tablets</option><option>capsules</option><option>mL</option><option>patches</option><option>inhalers</option><option>doses</option></select></label>
         <label class="field" for="f_freq" id="freqWrap"><span>How often</span>
-          <select id="f_freq"><option value="daily">Every day</option><option value="interval">Every few days or weeks</option></select></label>
+          <select id="f_freq"><option value="daily">Every day</option><option value="week">Different amounts by day</option><option value="interval">Every few days or weeks</option></select></label>
         <label class="field" for="f_perDay" id="perDayWrap"><span>How many a day</span><input id="f_perDay" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 2"></label>
+        <fieldset class="field week" id="weekWrap" hidden>
+          <legend>How many on each day</legend>
+          <div class="days">
+            <label for="f_day0"><span aria-hidden="true">Sun</span><input id="f_day0" aria-label="Sunday" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label for="f_day1"><span aria-hidden="true">Mon</span><input id="f_day1" aria-label="Monday" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label for="f_day2"><span aria-hidden="true">Tue</span><input id="f_day2" aria-label="Tuesday" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label for="f_day3"><span aria-hidden="true">Wed</span><input id="f_day3" aria-label="Wednesday" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label for="f_day4"><span aria-hidden="true">Thu</span><input id="f_day4" aria-label="Thursday" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label for="f_day5"><span aria-hidden="true">Fri</span><input id="f_day5" aria-label="Friday" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label for="f_day6"><span aria-hidden="true">Sat</span><input id="f_day6" aria-label="Saturday" type="number" min="0" step="any" inputmode="decimal"></label>
+          </div>
+          <small>Enter the total for each day. Leave a day blank if none is taken. <b id="weekTotal" aria-live="polite"></b></small>
+        </fieldset>
         <label class="field" for="f_perDose" id="perDoseWrap" hidden><span>How many each time</span><input id="f_perDose" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 1"></label>
         <div class="field" id="everyWrap" hidden><label for="f_every"><span>Taken every</span></label>
           <div class="pair"><input id="f_every" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 3"><select id="f_everyUnit" aria-label="Days or weeks"><option value="1">days</option><option value="7">weeks</option></select></div></div>
@@ -404,6 +422,7 @@ details[open] > summary { margin-bottom: 12px; }
         <summary>How the dates are worked out</summary>
         <div class="note" style="display:grid;gap:8px">
           <p>The count goes down by the daily amount from the day you last counted, so you only need to update it when you pick up a refill or recount.</p>
+          <p>For a medicine with <b>different amounts by day</b> (such as 2 on Monday and Friday and 1 on the other days), the count goes down by each day's own amount.</p>
           <p>For a medicine taken <b>every few days or weeks</b> (every other day, once a week, every 2 weeks), the count goes down only on dose days. <b>Runs out</b> is the day before the first dose you won't have enough for. If a dose is due on the day you count, count after it's taken.</p>
           <p><b>Order on</b> is the day you'd run out, minus the days your pharmacy needs and a few extra days to be safe. It is never earlier than the day insurance is likely to allow the refill. That day is an estimate based on when you last picked it up, unless you enter the date the pharmacy gave you.</p>
           <p>Medicines that need a new prescription each fill (or have no refills left) show <b>Contact prescriber</b> a week before the order date, so the office has time to send it.</p>

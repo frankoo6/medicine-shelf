@@ -132,10 +132,18 @@
   const unitFor = (n, unit) => (n === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit);
   // "every other day", "once a week", "every 2 weeks", "every 3 days".
   const everyText = (n) => (n === 2 ? 'every other day' : n === 7 ? 'once a week' : n % 7 === 0 ? `every ${n / 7} weeks` : `every ${n} days`);
-  // How a scheduled medicine is taken: "2 tablets a day" or "1 patch every 3 days".
+  // "2 tablets Mon and Fri, 1 tablet other days", "1 tablet Mon, Wed and Fri, none other days".
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const listText = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+  const weekText = (m) => SM.weekdayGroups(m).map((g, i, all) => {
+    const amount = g.amount ? `${fmt(g.amount)} ${unitFor(g.amount, m.unit)}` : 'none';
+    return `${amount} ${all.length === 1 ? 'every day' : g.rest ? 'other days' : listText(g.days.map((d) => DAY_NAMES[d]))}`;
+  }).join(', ');
+  // How a scheduled medicine is taken: "2 tablets a day", "1 patch every 3 days", or by day of the week.
   const scheduleText = (m) => (SM.isInterval(m)
     ? `${fmt(m.perDose)} ${unitFor(m.perDose, m.unit)} ${everyText(m.everyDays)}`
-    : `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)} a day`);
+    : SM.isByWeekday(m) ? weekText(m)
+      : `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)} a day`);
   let toastTimer;
   // Use after save(): shows the success message only if the save worked.
   function done(msg, undo, extra) {
@@ -355,6 +363,7 @@
 
     const meta = el('div', { class: 'meta' },
       SM.isInterval(m) ? el('span', {}, `${scheduleText(m)}, next ${nice(SM.nextDoseFrom(m, t))}`)
+        : SM.isByWeekday(m) ? el('span', {}, scheduleText(m))
         : isScheduled(m) ? el('span', {}, `${fmt(m.perDay)} ${unitFor(m.perDay, m.unit)}/day`) : null,
       p.eligible ? el('span', {}, p.eligibleConfirmed ? `Pharmacy says refill from ${nice(p.eligible)}` : `Estimated refill eligibility ${nice(p.eligible)}`) : null,
       m.refillsLeft != null ? el('span', {}, `${m.refillsLeft} refill${m.refillsLeft === 1 ? '' : 's'} left`) : null,
@@ -459,8 +468,8 @@
       preview.textContent = `${isScheduled(m) ? '≈ ' : ''}${fmt(est)} left + ${fmt(q)} picked up = ${fmt(est + q)}`;
     };
     qty.addEventListener('input', updatePreview); date.addEventListener('input', updatePreview); updatePreview();
-    // For every-few-days medicines the app can't tell whether a dose due today is already in the count.
-    const doseNote = kind === 'recount' && SM.isInterval(m) ? el('p', { class: 'note', style: 'flex-basis:100%' }, "If a dose is due today, count after it's taken.") : null;
+    // For medicines counted by dose day the app can't tell whether a dose due today is already in the count.
+    const doseNote = kind === 'recount' && SM.countsDoseDays(m) ? el('p', { class: 'note', style: 'flex-basis:100%' }, "If a dose is due today, count after it's taken.") : null;
     const go = el('button', { class: 'primary', type: 'button' }, kind === 'refill' ? 'Add to count' : 'Save count');
     go.addEventListener('click', () => {
       const q = Number(qty.value), d = date.value;
@@ -554,9 +563,10 @@
     const known = (id) => state.people.some((p) => p.id === id);
     F('person').value = m && known(m.personId) ? m.personId : filter !== 'all' && known(filter) ? filter : state.people[0].id;
     F('name').value = m?.name || ''; F('strength').value = m?.strength || ''; F('unit').value = m?.unit || 'tablets';
-    const iv = !!m && SM.isInterval(m);
-    F('freq').value = iv ? 'interval' : 'daily';
-    F('perDay').value = iv ? '' : m?.perDay ?? ''; F('prn').checked = !!m?.prn; F('min').value = m?.minCount ?? '';
+    const iv = !!m && SM.isInterval(m), wk = !!m && SM.isByWeekday(m);
+    F('freq').value = iv ? 'interval' : wk ? 'week' : 'daily';
+    dayInputs.forEach((n, day) => { n.value = wk && m.weekDoses[day] ? m.weekDoses[day] : ''; });
+    F('perDay').value = iv || wk ? '' : m?.perDay ?? ''; F('prn').checked = !!m?.prn; F('min').value = m?.minCount ?? '';
     // An every-few-days schedule shows in weeks when it is a whole number of weeks.
     const weeks = iv && m.everyDays % 7 === 0;
     F('perDose').value = iv ? m.perDose : ''; F('every').value = iv ? (weeks ? m.everyDays / 7 : m.everyDays) : ''; F('everyUnit').value = weeks ? '7' : '1';
@@ -586,12 +596,24 @@
     const match = state.meds.find((x) => x.pharmacy && x.pharmacy.trim().toLowerCase() === picked && x.pharmacyPhone && x.pharmacyPhone.trim());
     if (match) F('pharmacyPhone').value = match.pharmacyPhone.trim();
   });
-  // Shows the fields for the chosen schedule: every day, every few days or weeks, or as needed.
+  // The seven amounts for "Different amounts by day", Sunday first. A blank day means none.
+  const dayInputs = [0, 1, 2, 3, 4, 5, 6].map((day) => F(`day${day}`));
+  const weekDosesTyped = () => dayInputs.map((n) => numOrNull(n.value) ?? 0);
+  function showWeekTotal() {
+    const w = weekDosesTyped(), unit = F('unit').value;
+    $('weekTotal').textContent = SM.weekDosesOK(w) ? `That's ${fmt(SM.weekTotal(w))} ${unitFor(SM.weekTotal(w), unit)} a week.` : '';
+  }
+  for (const n of [...dayInputs, F('unit')]) n.addEventListener('input', showWeekTotal);
+  // Shows the fields for the chosen schedule: every day, different amounts on different days, every few days
+  // or weeks, or as needed.
   function syncSchedule() {
-    const prn = F('prn').checked, interval = !prn && F('freq').value === 'interval';
-    $('freqWrap').hidden = prn; $('perDayWrap').hidden = prn || interval;
-    for (const id of ['perDoseWrap', 'everyWrap', 'doseOnWrap', 'onHandDoseNote']) $(id).hidden = !interval;
+    const prn = F('prn').checked, interval = !prn && F('freq').value === 'interval', week = !prn && F('freq').value === 'week';
+    $('freqWrap').hidden = prn; $('perDayWrap').hidden = prn || interval || week;
+    for (const id of ['perDoseWrap', 'everyWrap', 'doseOnWrap']) $(id).hidden = !interval;
+    $('weekWrap').hidden = !week; $('onHandDoseNote').hidden = !(interval || week);
+    for (const n of dayInputs) n.disabled = !week; // a hidden box with a bad number would block Save
     $('minWrap').hidden = !prn; F('min').required = prn;
+    showWeekTotal();
   }
   F('prn').addEventListener('change', syncSchedule);
   F('freq').addEventListener('change', syncSchedule);
@@ -603,13 +625,14 @@
   });
   $('medForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const prn = F('prn').checked, interval = !prn && F('freq').value === 'interval';
+    const prn = F('prn').checked, interval = !prn && F('freq').value === 'interval', week = !prn && F('freq').value === 'week';
     let perDay = numOrNull(F('perDay').value);
     // The browser's min="0" doesn't stop a typed minus sign, so check numbers and dates here too.
     const bad = (field, msg) => { toast(msg); F(field).focus(); return true; };
     const neg = (field) => { const v = numOrNull(F(field).value); return v != null && !(v >= 0); };
     // Every few days or weeks: the amount each time, how often, and one dose date to count from.
-    let sched = { everyDays: null, perDose: null, doseOn: null };
+    // Different amounts on different days: the amount for each day of the week.
+    let sched = { everyDays: null, perDose: null, doseOn: null, weekDoses: null };
     if (interval) {
       const perDose = numOrNull(F('perDose').value), n = numOrNull(F('every').value);
       if (!(perDose > 0)) return void bad('perDose', 'Enter how many are taken each time. It has to be more than zero.');
@@ -619,7 +642,13 @@
       if (everyDays > SM.EVERY_MAX) return void bad('every', `The longest gap the app can track is ${SM.EVERY_MAX} days (52 weeks).`);
       if (!SM.isDateStr(F('doseOn').value)) return void bad('doseOn', 'Enter the date of the next dose. A past dose date works too.');
       perDay = perDose / everyDays; // the average a day (see shelf-math.js)
-      sched = { everyDays, perDose, doseOn: F('doseOn').value };
+      sched = { ...sched, everyDays, perDose, doseOn: F('doseOn').value };
+    } else if (week) {
+      const weekDoses = weekDosesTyped(), wrong = weekDoses.findIndex((n) => !SM.isCount(n));
+      if (wrong >= 0) return void bad(`day${wrong}`, "The amount for a day can't be negative.");
+      if (!SM.weekDosesOK(weekDoses)) return void bad('day0', 'Enter how many are taken on at least one day.');
+      perDay = SM.weekTotal(weekDoses) / 7; // the average a day (see shelf-math.js)
+      sched = { ...sched, weekDoses };
     } else if (!prn) {
       if (!(perDay > 0)) { toast('Enter how many a day, or tick "Taken only as needed".'); F('perDay').focus(); return; }
       if (neg('perDay')) return void bad('perDay', "How many a day can't be negative.");

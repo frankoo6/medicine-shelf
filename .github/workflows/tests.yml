@@ -1,0 +1,27 @@
+# Runs the same tests as the README, on every pull request and every change to main.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Run tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # The tests load shelf-math.js and flyer.js; these files only run in a browser, so check they parse.
+      - name: Check scripts for syntax errors
+        run: |
+          node --check app.js
+          node --check sw.js
+      - name: Run tests
+        run: node tests/run.mjs
+        env:
+          TZ: America/New_York

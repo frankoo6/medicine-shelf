@@ -19,11 +19,45 @@
   const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toStr(parse(s)) === s;
   const isCount = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
+  // ---- "Every few days or weeks" schedules ----
+  // perDose is taken on doseOn and every everyDays days before and after it (every 7 days = once a week,
+  // every 2 = every other day). perDay is kept as the average a day (perDose / everyDays): insurance counts
+  // days' supply with it, and an older copy of the app reading the same list still gets a sensible estimate.
+  const EVERY_MIN = 2, EVERY_MAX = 365;
+  const intervalOK = (m) => Number.isInteger(m.everyDays) && m.everyDays >= EVERY_MIN && m.everyDays <= EVERY_MAX
+    && isCount(m.perDose) && m.perDose > 0 && isDateStr(m.doseOn);
+  const isInterval = (m) => !m.prn && intervalOK(m);
+  const mod = (a, n) => ((a % n) + n) % n;
+  // The first dose day after day d (d itself not included), and the first on or after d.
+  const nextDoseAfter = (m, d) => addDays(d, m.everyDays - mod(diff(m.doseOn, d), m.everyDays));
+  const nextDoseFrom = (m, d) => addDays(d, mod(-diff(m.doseOn, d), m.everyDays));
+  // Number of dose days in (a, b]: a count made on day a already reflects that day's dose.
+  const dosesBetween = (m, a, b) => (b <= a ? 0 : Math.floor(diff(m.doseOn, b) / m.everyDays) - Math.floor(diff(m.doseOn, a) / m.everyDays));
+  // The average amount a day, whichever kind of schedule.
+  const avgPerDay = (m) => (isInterval(m) ? m.perDose / m.everyDays : m.perDay);
+  // How much is used after day a, up to and including day b.
+  const usedBetween = (m, a, b) => (isInterval(m) ? m.perDose * dosesBetween(m, a, b) : m.perDay * Math.max(0, diff(a, b)));
+  // Whether two versions of a medicine have the same schedule (an every-few-days schedule entered with a
+  // different dose date on the same rhythm is the same schedule).
+  function sameSchedule(a, b) {
+    if (!!a.prn !== !!b.prn) return false;
+    if (a.prn) return true;
+    const ia = isInterval(a), ib = isInterval(b);
+    if (ia !== ib) return false;
+    if (!ia) return a.perDay === b.perDay;
+    return a.everyDays === b.everyDays && a.perDose === b.perDose && mod(diff(a.doseOn, b.doseOn), a.everyDays) === 0;
+  }
+
   // Dates that follow from the last count. Does not depend on today.
   function plan(m) {
     const out = { runOut: null, orderBy: null, eligible: null, eligibleConfirmed: false, orderOn: null, callDoctor: null, tight: false, needsScript: needsScript(m) };
     if (!isScheduled(m)) return out;
-    out.runOut = addDays(m.countedOn, Math.floor(m.onHand / m.perDay));
+    if (isInterval(m)) {
+      // Doses still covered by the count; the day before the first dose that isn't covered is the run-out day.
+      // (1e-9: 0.3 / 0.1 is 2.9999999999999996 in floating point, but it is 3 doses.)
+      const doses = Math.floor(m.onHand / m.perDose + 1e-9);
+      out.runOut = addDays(nextDoseAfter(m, m.countedOn), doses * m.everyDays - 1);
+    } else out.runOut = addDays(m.countedOn, Math.floor(m.onHand / m.perDay));
     out.orderBy = addDays(out.runOut, -(val(m, 'leadDays') + val(m, 'bufferDays')));
     if (m.confirmedRefill) { out.eligible = m.confirmedRefill; out.eligibleConfirmed = true; }
     else if (m.lastFillDate) {
@@ -31,7 +65,7 @@
       // the daily amount at that time), so changing the schedule later doesn't rewrite it. Older lists without
       // it fall back to the amount picked up, then to a full fill of fillDays.
       const supplyDays = isCount(m.lastFillDaysSupply) && m.lastFillDaysSupply > 0 ? m.lastFillDaysSupply
-        : isCount(m.lastFillQty) && m.lastFillQty > 0 ? m.lastFillQty / m.perDay : val(m, 'fillDays');
+        : isCount(m.lastFillQty) && m.lastFillQty > 0 ? m.lastFillQty / avgPerDay(m) : val(m, 'fillDays');
       out.eligible = addDays(m.lastFillDate, Math.ceil(supplyDays * val(m, 'eligiblePct') / 100));
     }
     if (out.eligible) out.tight = out.eligible > addDays(out.runOut, -val(m, 'leadDays'));
@@ -80,24 +114,27 @@
       const action = low ? (p.needsScript ? 'script' : 'order') : near ? 'soon' : 'ok';
       return { est: m.onHand, daysLeft: null, status: low ? 'now' : near ? 'soon' : 'ok', action, p };
     }
-    const est = Math.max(0, m.onHand - m.perDay * Math.max(0, diff(m.countedOn, t)));
+    const est = estimateOn(m, t);
     let status, action;
     if (p.orderOn <= t || (p.tight && p.orderBy <= t)) { status = 'now'; action = 'order'; }
     else if (p.needsScript && p.callDoctor <= t) { status = 'now'; action = 'script'; }
     else if (diff(t, p.orderOn) <= 14) { status = 'soon'; action = 'soon'; }
     else { status = 'ok'; action = 'ok'; }
-    return { est, daysLeft: Math.floor(est / m.perDay), status, action, p };
+    const daysLeft = isInterval(m) ? Math.max(0, diff(t, p.runOut)) : Math.floor(est / m.perDay);
+    return { est, daysLeft, status, action, p };
   }
 
   // Estimated count on date d (used when recording a refill or recount on a past or present date).
   function estimateOn(m, d) {
-    return isScheduled(m) ? Math.max(0, m.onHand - m.perDay * Math.max(0, diff(m.countedOn, d))) : m.onHand;
+    return isScheduled(m) ? Math.max(0, m.onHand - usedBetween(m, m.countedOn, d)) : m.onHand;
   }
 
   // What "Picked up a refill" suggests: one full fill at the daily amount, to 2 decimal places
-  // (1.25 mL a day for 30 days suggests 37.5, not 38). Blank for as-needed medicines.
+  // (1.25 mL a day for 30 days suggests 37.5, not 38). For every-few-days medicines, whole doses
+  // (a 30-day fill of a weekly tablet suggests 4). Blank for as-needed medicines.
   const round2 = (n) => Math.round(n * 100) / 100;
   function suggestedPickup(m) {
+    if (isInterval(m)) return round2(m.perDose * Math.max(1, Math.round(val(m, 'fillDays') / m.everyDays)));
     return isScheduled(m) ? round2(m.perDay * val(m, 'fillDays')) : '';
   }
 
@@ -107,7 +144,7 @@
   function applyPickup(m, qty, d) {
     const out = {
       onHand: estimateOn(m, d) + qty, countedOn: d, verifiedOn: m.verifiedOn ?? m.countedOn,
-      lastFillDate: d, lastFillQty: qty, lastFillDaysSupply: isScheduled(m) ? qty / m.perDay : null,
+      lastFillDate: d, lastFillQty: qty, lastFillDaysSupply: isScheduled(m) ? qty / avgPerDay(m) : null,
       confirmedRefill: null, refill: null,
     };
     if (typeof m.refillsLeft === 'number' && !m.controlled) out.refillsLeft = Math.max(0, m.refillsLeft - 1);
@@ -162,10 +199,16 @@
   // ---- Checking saved lists and backup files: the same rules for both ----
 
   // Fixes the optional fields of one medicine that are broken (a bad date, a negative number, a refill
-  // marked ready with no date). Never changes the name, person, count or schedule. Returns a copy.
+  // marked ready with no date). Never changes the name, person or count. The only schedule change: an
+  // every-few-days schedule sets the average a day (perDay) to match it, and a broken or as-needed one is
+  // dropped, leaving the average a day. Returns a copy.
   function normalizeMed(m) {
     const c = { ...m, prn: m.prn === true };
     if (c.prn && c.perDay == null) c.perDay = 0;
+    if (c.everyDays != null || c.perDose != null || c.doseOn != null) {
+      if (!c.prn && intervalOK(c)) c.perDay = c.perDose / c.everyDays;
+      else { delete c.everyDays; delete c.perDose; delete c.doseOn; }
+    }
     for (const k of ['lastFillDate', 'confirmedRefill', 'verifiedOn', 'expiresOn']) if (c[k] != null && !isDateStr(c[k])) c[k] = null;
     for (const k of ['minCount', 'lastFillQty', 'lastFillDaysSupply']) if (c[k] != null && !isCount(c[k])) c[k] = null;
     if (c.refillsLeft != null) c.refillsLeft = isCount(c.refillsLeft) ? Math.floor(c.refillsLeft) : null; // refills are whole numbers
@@ -244,7 +287,7 @@
       && diff(prev.savedOn, t) >= 0 && diff(prev.savedOn, t) <= UNDO_DAYS);
   }
 
-  const api = { RECOUNT_MIN, RECOUNT_MAX, STALE_REQUEST_DAYS, lastCounted, recountDue, agoText, todoList, EXPIRY_SOON_DAYS, parseSaved, previousOffered, UNDO_DAYS, DEFAULTS, SCRIPT_LEAD_DAYS, pad, toStr, parse, addDays, diff, maxDate, val, isScheduled, needsScript, plan, live, estimateOn, applyPickup, suggestedPickup, round2, isDateStr, isCount, normalizeMed, medProblem, cleanList, cleanBackupData };
+  const api = { EVERY_MIN, EVERY_MAX, isInterval, nextDoseAfter, nextDoseFrom, dosesBetween, avgPerDay, sameSchedule, RECOUNT_MIN, RECOUNT_MAX, STALE_REQUEST_DAYS, lastCounted, recountDue, agoText, todoList, EXPIRY_SOON_DAYS, parseSaved, previousOffered, UNDO_DAYS, DEFAULTS, SCRIPT_LEAD_DAYS, pad, toStr, parse, addDays, diff, maxDate, val, isScheduled, needsScript, plan, live, estimateOn, applyPickup, suggestedPickup, round2, isDateStr, isCount, normalizeMed, medProblem, cleanList, cleanBackupData };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.ShelfMath = api;
 })(typeof window !== 'undefined' ? window : globalThis);

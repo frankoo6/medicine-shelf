@@ -1,6 +1,6 @@
 # Medicine Shelf
 
-A free, private web app that families install on their phones to track how much medicine they have and when to reorder. It has no accounts and no server. Medicine Shelf never sends a family's list anywhere; only what they choose to export (a backup file, a calendar entry, a printout) leaves the app.
+A free, private web app that families install on their phones to track how much medicine they have and when to reorder. It has no accounts and no server. Medicine Shelf never sends a family's list anywhere; only what they choose to export (a backup file, a calendar entry, a printed, copied or shared list) leaves the app.
 
 ## What's in this folder
 
@@ -9,11 +9,12 @@ A free, private web app that families install on their phones to track how much 
 | `index.html` | The app's page and styles |
 | `app.js` | Everything the app does (kept out of the page so the security policy can block any other script) |
 | `shelf-math.js` | The date and supply math, kept separate so it can be tested |
-| `tests/run.mjs` | Tests for the math, refills, decimals, the shared data checks, damaged-data handling, the undo window, expiry, recount reminders and the "Needs doing today" list: `TZ=America/New_York node tests/run.mjs` (no installs needed) |
+| `tests/run.mjs` | Tests for the math, refills, decimals, every-few-days and weekly schedules, the shared data checks, damaged-data handling, the undo window, expiry, recount reminders and the "Needs doing today" list: `TZ=America/New_York node tests/run.mjs` (no installs needed) |
 | `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` | Let phones install it to the home screen with its own icon |
 | `sw.js` | Lets the app open with no internet |
 | `flyer.html` + `flyer.js` + `qrcode.js` | Printable flyer (full-page or 2-up half-sheets) with a QR code, optional "Shared by" clinic name, and copyable patient portal message |
 | `install-guide.html` | Printable family setup guide in large type with a QR code and optional "Shared by" line: open the app, add it to the home screen, add the first person and medicine, save a backup |
+| `office-sheet.html` | One printable page for prescribers and office staff: what the app does and doesn't do, privacy, and how to hand out the flyer and guide, with a QR code |
 
 ## Hosting it
 
@@ -36,6 +37,10 @@ Open `flyer.html` from your hosted link (for example `https://yourname.github.io
 ## The setup guide
 
 Open `install-guide.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/install-guide.html`). It is a large-type walkthrough a family can follow on letter paper: open the app, put it on the home screen, add the first person and medicine, and save a backup. Print it and hand it out with the flyer. It includes a scannable QR code, uses the hosted app link (or `https://frankoo6.github.io/medicine-shelf/` when opened from a local file), and lets offices type in a **Shared by** name or leave it blank. The app's welcome screen, Tools section, and flyer page all link to both handouts.
+
+## The office sheet
+
+Open `office-sheet.html` from your hosted link (for example `https://yourname.github.io/medicine-shelf/office-sheet.html`) and print it on letter paper. It is for doctors, nurses and front-desk staff: what the app does and doesn't do, that no patient data reaches the office, and how to hand out the flyer and setup guide. Its QR code and the setup guide's QR code point to the same address as the flyer (the folder the page is hosted in, or the published app when opened from a file). The flyer page and the app's Tools section link to it.
 
 ## Updating the app later
 
@@ -61,8 +66,8 @@ Families' data is not affected by updates. It lives in their browser under the k
 - **Printing from the home-screen app** works on most phones but varies by model. If the Print button does nothing, open the same link in the regular browser and print from there.
 - **Dates are estimates.** Days left and the run-out date assume every dose is taken as scheduled, so missed or extra doses make them drift. Each card says when it was last counted by hand, and after 90 days (changeable per medicine under Timing, 7 to 365) the card and the "Needs doing today" list ask for a recount. Insurance refill rules vary; the default assumes a refill is allowed after 75% of the last fill is used. Users can change this per medicine, or enter the next refill date their pharmacy gave them, which replaces the estimate until the next pickup.
 - **Expiry dates are optional and typed in by hand.** The app warns 30 days ahead and adds a calendar reminder two weeks ahead, but only if the date was entered. It tracks one date per medicine, not one per package.
-- **Daily schedules only.** "How many a day" can be a fraction (0.5 for every other day), but weekly or alternating doses aren't modeled yet; enter the average a day.
-- **Exports are copies.** Backup files, calendar entries and printed lists contain medicine names and dates. They are outside the app's protection once made. Tools → "Keep calendar reminders private" (a setting on each phone) makes calendar entries say only "Check medicine supply", with no names, pharmacy or Rx numbers; reminders already added keep their old wording until they're added again.
+- **Schedules: every day, every few days or weeks, or as needed.** "How often" handles a medicine taken every day (a fraction such as 0.5 works) or the same amount every so many days (every other day, every 3 days, once a week, every 2 weeks, up to every 52 weeks). The count goes down only on dose days, counting from one dose date the family enters. If a dose is due on the day they count, they should count after it's taken. Different amounts on different days (for example 2 tablets Monday and Friday, 1 the other days) aren't modeled; enter the average a day. Every-few-days medicines also store the average a day (`perDay`), so the data format version is unchanged and an older copy of the app still shows a close estimate.
+- **Exports are copies.** Backup files, calendar entries, and printed, copied or shared lists contain medicine names and dates. They are outside the app's protection once made. Tools → "Keep calendar reminders private" (a setting on each phone) makes calendar entries say only "Check medicine supply", with no names, pharmacy or Rx numbers; reminders already added keep their old wording until they're added again.
 
 ## Before a doctor's office hands it out
 

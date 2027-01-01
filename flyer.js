@@ -51,12 +51,18 @@
   root.Flyer = api;
   if (typeof document === 'undefined' || !document.getElementById) return;
 
+  // Every printed page marks where things go: data-qr (the QR code), data-qr-text (the full link),
+  // data-url-text (the short link) and data-shared-text (the "Shared by" name). Only the flyer has a link
+  // box; the setup guide and office sheet use the folder they are hosted in.
+  document.querySelectorAll('[data-act="print"]').forEach((b) => b.addEventListener('click', () => window.print()));
+
   const input = document.getElementById('url');
   const sharedInput = document.getElementById('sharedBy');
   const layoutSelect = document.getElementById('layout');
   const statusEl = document.getElementById('copyStatus');
   const qrNodes = document.querySelectorAll('[data-qr]');
   const urlNodes = document.querySelectorAll('[data-url-text]');
+  const fullUrlNodes = document.querySelectorAll('[data-qr-text]');
   const sharedNodes = document.querySelectorAll('[data-shared-text]');
   const pageMain = document.querySelector('main.page');
   const halfWrap = document.getElementById('halfSheet');
@@ -115,9 +121,8 @@
       const svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
       qrNodes.forEach((node) => { node.innerHTML = svg; });
     }
-    urlNodes.forEach((node) => {
-      node.textContent = node.dataset.urlText === 'full' ? url : shortUrl;
-    });
+    urlNodes.forEach((node) => { node.textContent = shortUrl; });
+    fullUrlNodes.forEach((node) => { node.textContent = url; });
     updateShared();
   }
 
